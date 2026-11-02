@@ -1,0 +1,129 @@
+/**
+ * Utility functions for WPM, Accuracy, and LocalStorage management
+ */
+
+// 5 characters = 1 word standard convention
+export const CHARS_PER_WORD = 5;
+
+/**
+ * Calculate Gross WPM: (all keystrokes / 5) / (minutes)
+ */
+export function calculateGrossWPM(totalTypedChars, elapsedSeconds) {
+  if (elapsedSeconds <= 0 || totalTypedChars <= 0) return 0;
+  const minutes = elapsedSeconds / 60;
+  const words = totalTypedChars / CHARS_PER_WORD;
+  return Math.max(0, Math.round(words / minutes));
+}
+
+/**
+ * Calculate Net WPM: (correct characters / 5) / (minutes)
+ */
+export function calculateNetWPM(correctChars, elapsedSeconds) {
+  if (elapsedSeconds <= 0 || correctChars <= 0) return 0;
+  const minutes = elapsedSeconds / 60;
+  const words = correctChars / CHARS_PER_WORD;
+  return Math.max(0, Math.round(words / minutes));
+}
+
+/**
+ * Calculate Accuracy %: (correctChars / totalTypedChars) * 100
+ */
+export function calculateAccuracy(correctChars, totalTypedChars) {
+  if (totalTypedChars <= 0) return 100;
+  const acc = (correctChars / totalTypedChars) * 100;
+  return Math.min(100, Math.max(0, Math.round(acc * 10) / 10));
+}
+
+/**
+ * Calculate typing consistency percentage based on WPM history standard deviation
+ */
+export function calculateConsistency(wpmHistory) {
+  if (!wpmHistory || wpmHistory.length < 2) return 100;
+  const valid = wpmHistory.filter(w => typeof w === 'number' && !isNaN(w));
+  if (valid.length < 2) return 100;
+
+  const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
+  if (mean === 0) return 100;
+
+  const variance = valid.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) / valid.length;
+  const stdDev = Math.sqrt(variance);
+  
+  // Coefficient of variation: lower is more consistent
+  const cv = (stdDev / mean) * 100;
+  const consistency = Math.max(0, Math.min(100, Math.round(100 - cv)));
+  return consistency;
+}
+
+const PB_STORAGE_PREFIX = "typeflow_pb_";
+const TESTS_COUNT_KEY = "typeflow_total_tests";
+
+export function getPersonalBest(duration, difficulty = 'medium') {
+  try {
+    // Check specific difficulty+duration first
+    const specificKey = `${PB_STORAGE_PREFIX}${difficulty}_${duration}`;
+    const specificSaved = localStorage.getItem(specificKey);
+    if (specificSaved) return parseInt(specificSaved, 10);
+
+    // Fallback to legacy duration-only key
+    const legacySaved = localStorage.getItem(`${PB_STORAGE_PREFIX}${duration}`);
+    return legacySaved ? parseInt(legacySaved, 10) : 0;
+  } catch (err) {
+    console.warn("Could not access localStorage:", err);
+    return 0;
+  }
+}
+
+export function savePersonalBest(duration, wpm, difficulty = 'medium') {
+  try {
+    const specificKey = `${PB_STORAGE_PREFIX}${difficulty}_${duration}`;
+    const legacyKey = `${PB_STORAGE_PREFIX}${duration}`;
+
+    const currentPB = getPersonalBest(duration, difficulty);
+    const legacyPB = parseInt(localStorage.getItem(legacyKey) || '0', 10);
+
+    // Increment completed test count
+    const totalTests = parseInt(localStorage.getItem(TESTS_COUNT_KEY) || '0', 10) + 1;
+    localStorage.setItem(TESTS_COUNT_KEY, totalTests.toString());
+
+    if (wpm > legacyPB) {
+      localStorage.setItem(legacyKey, wpm.toString());
+    }
+
+    if (wpm > currentPB) {
+      localStorage.setItem(specificKey, wpm.toString());
+      return { isNewBest: true, previousBest: currentPB, newBest: wpm };
+    }
+    return { isNewBest: false, previousBest: currentPB, newBest: currentPB };
+  } catch (err) {
+    console.warn("Could not save to localStorage:", err);
+    return { isNewBest: false, previousBest: 0, newBest: wpm };
+  }
+}
+
+export function getTotalTestsCompleted() {
+  try {
+    return parseInt(localStorage.getItem(TESTS_COUNT_KEY) || '0', 10);
+  } catch {
+    return 0;
+  }
+}
+
+export function getOverallBestWpm() {
+  try {
+    let maxWpm = 0;
+    const durations = [15, 30, 60, 120];
+    const difficulties = ['easy', 'medium', 'hard', 'expert'];
+
+    durations.forEach(d => {
+      const leg = parseInt(localStorage.getItem(`${PB_STORAGE_PREFIX}${d}`) || '0', 10);
+      if (leg > maxWpm) maxWpm = leg;
+      difficulties.forEach(diff => {
+        const val = parseInt(localStorage.getItem(`${PB_STORAGE_PREFIX}${diff}_${d}`) || '0', 10);
+        if (val > maxWpm) maxWpm = val;
+      });
+    });
+    return maxWpm;
+  } catch {
+    return 0;
+  }
+}
