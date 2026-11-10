@@ -1,5 +1,5 @@
 import React, { useRef, useState, useLayoutEffect, useEffect } from 'react';
-import { splitGraphemes } from '../utils/transliterate';
+import { HINDI_INPUT_MODES, splitGraphemes } from '../utils/transliterate';
 
 export default function TypingArea({
   words,
@@ -13,7 +13,8 @@ export default function TypingArea({
   onSpace,
   isTesting,
   isFinished,
-  language = 'en'
+  language = 'en',
+  hindiInputMode = HINDI_INPUT_MODES.PHONETIC
 }) {
   const wordsBoxRef = useRef(null);
   const activeWordRef = useRef(null);
@@ -220,12 +221,22 @@ export default function TypingArea({
         <div className="hindi-devanagari-panel">
           <div className="hindi-panel-header">
             <span className="hindi-panel-flag">🇮🇳</span>
-            <span className="hindi-panel-title">Hindi Devanagari Typing Mode</span>
-            <span className="hindi-panel-hint">Type using English keyboard — letters automatically convert to Hindi Devanagari!</span>
+            <span className="hindi-panel-title">
+              {hindiInputMode === HINDI_INPUT_MODES.KRUTI_DEV_010
+                ? 'Kruti Dev 010 Typing Mode'
+                : 'Hindi Devanagari Typing Mode'}
+            </span>
+            <span className="hindi-panel-hint">
+              {hindiInputMode === HINDI_INPUT_MODES.KRUTI_DEV_010
+                ? 'Type using the Kruti Dev 010 keyboard layout.'
+                : 'Type using English keyboard — letters automatically convert to Hindi Devanagari!'}
+            </span>
           </div>
           {rawInput && (
             <div className="hindi-live-stream-bar">
-              <span className="stream-label">Keystrokes:</span>
+              <span className="stream-label">
+                {hindiInputMode === HINDI_INPUT_MODES.KRUTI_DEV_010 ? 'Kruti Dev keys:' : 'Keystrokes:'}
+              </span>
               <span className="stream-raw">{rawInput}</span>
               <span className="stream-arrow">➔</span>
               <span className="stream-hindi">{currentInput}</span>
@@ -262,7 +273,12 @@ export default function TypingArea({
           // Calculate extra typed letters (if any)
           const extraChars = typedChars.slice(originalChars.length);
           const hasError = isPastWord && typedWord !== word;
-          const activeRoman = language === 'hi' && romanWords && romanWords[wIdx] ? romanWords[wIdx] : '';
+          const activeRoman = language === 'hi'
+            && hindiInputMode === HINDI_INPUT_MODES.PHONETIC
+            && romanWords
+            && romanWords[wIdx]
+            ? romanWords[wIdx]
+            : '';
 
           return (
             <div

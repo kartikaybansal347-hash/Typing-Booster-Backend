@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { DIFFICULTY_CONFIGS, LANGUAGES, getRandomParagraph } from '../data/paragraphs';
+import { HINDI_INPUT_MODES } from '../utils/transliterate';
 
 export default function HomePage({
   language = 'en',
   setLanguage,
+  hindiInputMode,
+  setHindiInputMode,
   difficulty,
   setDifficulty,
   timerOption,
@@ -259,6 +262,37 @@ export default function HomePage({
       {/* Session Preferences Panel */}
       <section className="preferences-section">
         <div className="pref-box">
+          {language === 'hi' && (
+            <div className="pref-row">
+              <div className="pref-info">
+                <div className="pref-title">
+                  <span>Hindi Input Method</span>
+                </div>
+                <p className="pref-desc">Choose phonetic typing or the Kruti Dev 010 keyboard layout.</p>
+              </div>
+              <div className="pref-pills" role="group" aria-label="Hindi input method">
+                <button
+                  type="button"
+                  className={`pref-pill ${hindiInputMode === HINDI_INPUT_MODES.PHONETIC ? 'active' : ''}`}
+                  onClick={() => setHindiInputMode(HINDI_INPUT_MODES.PHONETIC)}
+                  aria-pressed={hindiInputMode === HINDI_INPUT_MODES.PHONETIC}
+                >
+                  <span className="pill-number">Phonetic</span>
+                  <span className="pill-unit">English spelling</span>
+                </button>
+                <button
+                  type="button"
+                  className={`pref-pill ${hindiInputMode === HINDI_INPUT_MODES.KRUTI_DEV_010 ? 'active' : ''}`}
+                  onClick={() => setHindiInputMode(HINDI_INPUT_MODES.KRUTI_DEV_010)}
+                  aria-pressed={hindiInputMode === HINDI_INPUT_MODES.KRUTI_DEV_010}
+                >
+                  <span className="pill-number">Kruti Dev 010</span>
+                  <span className="pill-unit">Keyboard layout</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="pref-row">
             <div className="pref-info">
               <div className="pref-title">

@@ -88,8 +88,12 @@
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 7px;
   transition: all var(--transition-fast);
+  cursor: pointer;
+  font-family: inherit;
 }
 
 .nav-tab-btn:hover {
@@ -348,8 +352,12 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 6px;
   transition: all var(--transition-fast);
+  cursor: pointer;
+  font-family: inherit;
 }
 
 .mode-pill:hover {

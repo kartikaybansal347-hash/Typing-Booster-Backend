@@ -18,7 +18,13 @@ import {
   getTotalTestsCompleted
 } from './utils/wpm';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
-import { convertKeystrokesToHindi, splitGraphemes } from './utils/transliterate';
+import {
+  convertKeystrokesToHindi,
+  convertKrutiDev010ToHindi,
+  HINDI_INPUT_MODES,
+  isDevanagari,
+  splitGraphemes
+} from './utils/transliterate';
 import './App.css';
 
 export default function App() {
@@ -29,6 +35,13 @@ export default function App() {
   const [language, setLanguage] = useState(() => {
     const saved = localStorage.getItem('typingbooster_language');
     return saved && LANGUAGES[saved] ? saved : 'en';
+  });
+
+  const [hindiInputMode, setHindiInputMode] = useState(() => {
+    const saved = localStorage.getItem('typingbooster_hindi_input_mode');
+    return Object.values(HINDI_INPUT_MODES).includes(saved)
+      ? saved
+      : HINDI_INPUT_MODES.PHONETIC;
   });
 
   // Difficulty Level Preference: 'easy' | 'medium' | 'hard' | 'expert'
@@ -93,6 +106,7 @@ export default function App() {
   const timerOptionRef = useRef(timerOption);
   const difficultyRef = useRef(difficulty);
   const languageRef = useRef(language);
+  const hindiInputModeRef = useRef(hindiInputMode);
   const soundEnabledRef = useRef(soundEnabled);
 
   wordsRef.current = words;
@@ -107,6 +121,7 @@ export default function App() {
   timerOptionRef.current = timerOption;
   difficultyRef.current = difficulty;
   languageRef.current = language;
+  hindiInputModeRef.current = hindiInputMode;
   soundEnabledRef.current = soundEnabled;
 
   const timerIntervalRef = useRef(null);
@@ -125,6 +140,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('typeflow_sound', soundEnabled.toString());
   }, [soundEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem('typingbooster_hindi_input_mode', hindiInputMode);
+  }, [hindiInputMode]);
 
   // Clean up interval timer
   const clearCurrentTimer = useCallback(() => {
@@ -342,6 +361,12 @@ export default function App() {
     totalMistakesRef.current = 0;
   };
 
+  const handleHindiInputModeChange = (newMode) => {
+    if (newMode === hindiInputMode) return;
+    setHindiInputMode(newMode);
+    restartTest(false);
+  };
+
   // Start test from Home Page
   const handleStartTest = useCallback((optDiff = null, optLang = null) => {
     const diffToUse = optDiff || difficulty;
@@ -410,6 +435,9 @@ export default function App() {
     const targetWord = wordsRef.current[currWordIndexRef.current] || '';
     const targetRoman = romanWordsRef.current[currWordIndexRef.current] || '';
     const isHindi = languageRef.current === 'hi';
+    const isKrutiDevMode = isHindi
+      && hindiInputModeRef.current === HINDI_INPUT_MODES.KRUTI_DEV_010;
+    const isKrutiDevWord = isKrutiDevMode && isDevanagari(targetWord);
 
     let nextInput = '';
     let isCorrect = false;
@@ -419,13 +447,18 @@ export default function App() {
       rawInputRef.current = nextRaw;
       setRawInput(nextRaw);
 
-      nextInput = convertKeystrokesToHindi(nextRaw, targetWord, targetRoman);
+      nextInput = isKrutiDevWord
+        ? convertKrutiDev010ToHindi(nextRaw)
+        : isKrutiDevMode
+          ? nextRaw
+          : convertKeystrokesToHindi(nextRaw, targetWord, targetRoman);
       setCurrentInput(nextInput);
       currentInputRef.current = nextInput;
 
       const targetG = splitGraphemes(targetWord);
       const typedG = splitGraphemes(nextInput);
-      isCorrect = typedG.every((g, idx) => idx < targetG.length && g === targetG[idx]);
+      isCorrect = isKrutiDevWord
+        || typedG.every((g, idx) => idx < targetG.length && g === targetG[idx]);
     } else {
       const charIndex = currentInputRef.current.length;
       isCorrect = charIndex < targetWord.length && char === targetWord[charIndex];
@@ -445,7 +478,7 @@ export default function App() {
       }
     }
 
-    if (!isCorrect) {
+    if (!isCorrect && !isKrutiDevWord) {
       setTotalMistakes(m => m + 1);
       totalMistakesRef.current += 1;
     }
@@ -471,11 +504,25 @@ export default function App() {
 
     const targetWord = wordsRef.current[currWordIndexRef.current] || '';
     const isHindi = languageRef.current === 'hi';
+    const isKrutiDevMode = isHindi
+      && hindiInputModeRef.current === HINDI_INPUT_MODES.KRUTI_DEV_010;
+    const isKrutiDevWord = isKrutiDevMode && isDevanagari(targetWord);
 
     const targetG = splitGraphemes(targetWord);
     const typedG = splitGraphemes(activeInput);
 
-    if (typedG.length < targetG.length) {
+    if (isKrutiDevWord) {
+      const isJustMissingPunct = targetWord.endsWith('।') && activeInput + '।' === targetWord;
+      const scoredTargetG = isJustMissingPunct ? targetG.slice(0, -1) : targetG;
+      let wordErrors = 0;
+      for (let i = 0; i < Math.max(scoredTargetG.length, typedG.length); i++) {
+        if (scoredTargetG[i] !== typedG[i]) wordErrors++;
+      }
+      if (wordErrors > 0) {
+        setTotalMistakes(m => m + wordErrors);
+        totalMistakesRef.current += wordErrors;
+      }
+    } else if (typedG.length < targetG.length) {
       const isJustMissingPunct = isHindi && targetWord.endsWith('।') && activeInput + '।' === targetWord;
       if (!isJustMissingPunct) {
         const missedCount = targetG.length - typedG.length;
@@ -537,9 +584,12 @@ export default function App() {
 
         const targetWord = wordsRef.current[currWordIndexRef.current] || '';
         const targetRoman = romanWordsRef.current[currWordIndexRef.current] || '';
-        const nextDev = convertKeystrokesToHindi(nextRaw, targetWord, targetRoman);
-        setCurrentInput(nextDev);
-        currentInputRef.current = nextDev;
+        const usesKrutiDev = hindiInputModeRef.current === HINDI_INPUT_MODES.KRUTI_DEV_010;
+        const nextInput = usesKrutiDev
+          ? isDevanagari(targetWord) ? convertKrutiDev010ToHindi(nextRaw) : nextRaw
+          : convertKeystrokesToHindi(nextRaw, targetWord, targetRoman);
+        setCurrentInput(nextInput);
+        currentInputRef.current = nextInput;
       } else if (currWordIndexRef.current > 0) {
         // Go back to the previous word
         const prevWord = typedWordsRef.current[typedWordsRef.current.length - 1];
@@ -656,6 +706,8 @@ export default function App() {
           <HomePage
             language={language}
             setLanguage={handleLanguageChange}
+            hindiInputMode={hindiInputMode}
+            setHindiInputMode={handleHindiInputModeChange}
             difficulty={difficulty}
             setDifficulty={handleDifficultyChange}
             timerOption={timerOption}
@@ -687,6 +739,7 @@ export default function App() {
               currentInput={currentInput}
               rawInput={rawInput}
               currWordIndex={currWordIndex}
+              hindiInputMode={hindiInputMode}
               onCharInput={handleCharInput}
               onBackspace={handleBackspace}
               onSpace={handleSpace}
@@ -706,6 +759,7 @@ export default function App() {
             stats={finalStats}
             difficulty={difficulty}
             language={language}
+            hindiInputMode={hindiInputMode}
             pbInfo={pbInfo}
             onRestart={() => restartTest(false)}
             onNextParagraph={() => restartTest(true)}

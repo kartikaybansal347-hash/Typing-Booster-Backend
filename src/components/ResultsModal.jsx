@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { DIFFICULTY_CONFIGS } from '../data/paragraphs';
+import { HINDI_INPUT_MODES } from '../utils/transliterate';
 
 export default function ResultsModal({
   stats,
   difficulty = 'medium',
   language = 'en',
+  hindiInputMode = HINDI_INPUT_MODES.PHONETIC,
   pbInfo,
   onRestart,
   onNextParagraph,
@@ -24,9 +26,12 @@ export default function ResultsModal({
   } = stats;
 
   const diffConfig = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
+  const languageLabel = language === 'hi'
+    ? `Hindi (Devanagari${hindiInputMode === HINDI_INPUT_MODES.KRUTI_DEV_010 ? ' · Kruti Dev 010' : ''})`
+    : 'English';
 
   const handleCopy = () => {
-    const text = `⚡ TypingBooster Results:\n• WPM: ${netWpm} (Gross: ${grossWpm})\n• Accuracy: ${accuracy}%\n• Errors: ${errorCount}\n• Language: ${language === 'hi' ? 'Hindi (English Keyboard)' : 'English'}\n• Difficulty: ${diffConfig.name}\n• Mode: ${duration}s test\n• Consistency: ${consistency}%\nTested on TypingBooster Bilingual Typing Speed Platform`;
+    const text = `⚡ TypingBooster Results:\n• WPM: ${netWpm} (Gross: ${grossWpm})\n• Accuracy: ${accuracy}%\n• Errors: ${errorCount}\n• Language: ${languageLabel}\n• Difficulty: ${diffConfig.name}\n• Mode: ${duration}s test\n• Consistency: ${consistency}%\nTested on TypingBooster Bilingual Typing Speed Platform`;
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
@@ -128,7 +133,7 @@ export default function ResultsModal({
           <div className="breakdown-item">
             <span className="item-label">language</span>
             <span className="item-value text-yellow">
-              {language === 'hi' ? '🇮🇳 Hindi (Devanagari)' : '🇬🇧 English'}
+              {language === 'hi' ? `🇮🇳 ${languageLabel}` : '🇬🇧 English'}
             </span>
           </div>
 

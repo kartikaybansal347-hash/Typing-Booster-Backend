@@ -1,7 +1,14 @@
+import { krutiDevToUnicode } from '@bharattype/hindi-transliteration/dist/krutidevToUnicode.js';
+
 /**
  * English to Hindi Devanagari Transliteration Engine
  * Converts QWERTY English keystrokes into authentic Devanagari script in real-time.
  */
+
+export const HINDI_INPUT_MODES = {
+  PHONETIC: 'phonetic',
+  KRUTI_DEV_010: 'krutidev010'
+};
 
 // Initialize grapheme segmenter for aksharas
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter
@@ -221,3 +228,7 @@ export function convertKeystrokesToHindi(rawInput, targetDevanagari = '', target
   return generalTransliterate(rawInput);
 }
 
+export function convertKrutiDev010ToHindi(rawInput) {
+  if (!rawInput || isDevanagari(rawInput)) return rawInput || '';
+  return krutiDevToUnicode(rawInput).replace(/f+$/, '');
+}
