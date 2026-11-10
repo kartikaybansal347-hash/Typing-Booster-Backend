@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
-import { DIFFICULTY_CONFIGS, getRandomParagraph } from '../data/paragraphs';
+import React, { useState, useEffect } from 'react';
+import { DIFFICULTY_CONFIGS, LANGUAGES, getRandomParagraph } from '../data/paragraphs';
+import { THEMES } from '../data/themes';
 
 export default function HomePage({
+  theme = 'cyber-violet',
+  setTheme,
+  language = 'en',
+  setLanguage,
   difficulty,
   setDifficulty,
   timerOption,
@@ -13,22 +18,30 @@ export default function HomePage({
   totalTests,
   onStartTest
 }) {
-  const [previewSnippet, setPreviewSnippet] = useState(() => {
-    const sample = getRandomParagraph(difficulty);
-    return sample ? sample.text : '';
-  });
+  const [sampleParagraph, setSampleParagraph] = useState(() =>
+    getRandomParagraph(difficulty, language)
+  );
+
+  useEffect(() => {
+    setSampleParagraph(getRandomParagraph(difficulty, language));
+  }, [difficulty, language]);
 
   const timerOptions = [15, 30, 60, 120];
 
   const handleDifficultySelect = (diffKey) => {
     setDifficulty(diffKey);
-    const sample = getRandomParagraph(diffKey);
-    if (sample) {
-      setPreviewSnippet(sample.text);
-    }
+    const sample = getRandomParagraph(diffKey, language);
+    if (sample) setSampleParagraph(sample);
+  };
+
+  const handleLanguageSelect = (langKey) => {
+    setLanguage(langKey);
+    const sample = getRandomParagraph(difficulty, langKey);
+    if (sample) setSampleParagraph(sample);
   };
 
   const currentDiffConfig = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
+  const currentLangConfig = LANGUAGES[language] || LANGUAGES.en;
 
   // Determine user rank title based on overall best
   const getRankTitle = (wpm) => {
@@ -47,15 +60,15 @@ export default function HomePage({
       <section className="home-hero">
         <div className="hero-badge">
           <span className="badge-glow-dot"></span>
-          <span>Adaptive Typing Mastery</span>
+          <span>Bilingual Adaptive Typing Mastery</span>
         </div>
         <h1 className="hero-title">
           Boost Your Typing Speed <br />
-          <span className="hero-gradient-text">On Your Own Terms</span>
+          <span className="hero-gradient-text">In English & Hindi</span>
         </h1>
         <p className="hero-subtitle">
-          Personalize your typing journey. Choose your difficulty level, customize test durations,
-          and practice with texts designed to challenge your rhythm and precision.
+          Practice typing in English or Hindi using your standard English keyboard.
+          No special Hindi keyboard or software needed — choose your difficulty level and start mastering the keys.
         </p>
 
         <div className="hero-cta-group">
@@ -91,13 +104,66 @@ export default function HomePage({
         </div>
       </section>
 
+      {/* Language Selection Bar */}
+      <section className="language-section">
+        <div className="language-selector-box">
+          <div className="language-selector-header">
+            <div className="section-tag">LANGUAGE PREFERENCE</div>
+            <h3 className="language-box-title">Select Typing Language</h3>
+            <p className="language-box-subtitle">
+              Switch between English and Hindi. In Hindi mode, you type using standard English keys effortlessly!
+            </p>
+          </div>
+
+          <div className="language-options-grid">
+            {Object.keys(LANGUAGES).map((key) => {
+              const lang = LANGUAGES[key];
+              const isSelected = language === key;
+              return (
+                <div
+                  key={key}
+                  className={`language-card ${isSelected ? 'selected' : ''}`}
+                  onClick={() => handleLanguageSelect(key)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleLanguageSelect(key);
+                    }
+                  }}
+                >
+                  <div className="lang-card-flag">{lang.flag}</div>
+                  <div className="lang-card-content">
+                    <div className="lang-card-title-row">
+                      <span className="lang-card-name">{lang.name}</span>
+                      <span className="lang-card-native">({lang.nativeName})</span>
+                    </div>
+                    <span className="lang-card-desc">{lang.tagline}</span>
+                  </div>
+                  {isSelected ? (
+                    <div className="lang-card-check">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </div>
+                  ) : (
+                    <span className="lang-card-select-hint">Select</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* Difficulty Level Preference Selection Section */}
       <section className="difficulty-section" id="difficulty-selection">
         <div className="section-header">
           <div className="section-tag">PREFERENCE SELECTION</div>
           <h2 className="section-title">Select Your Difficulty Level</h2>
           <p className="section-subtitle">
-            Tailor the vocabulary, punctuation, and structural complexity to match your current skill level.
+            Tailor the vocabulary, punctuation, and structural complexity to match your current skill level in {currentLangConfig.name}.
           </p>
         </div>
 
@@ -243,6 +309,37 @@ export default function HomePage({
               <span className="switch-text">{soundEnabled ? 'Sound On' : 'Muted'}</span>
             </button>
           </div>
+
+          <div className="pref-row">
+            <div className="pref-info">
+              <div className="pref-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+                <span>Visual Color Theme</span>
+              </div>
+              <p className="pref-desc">Customize your visual palette: Neon Violet, Carbon Gold, Nordic Frost, and more.</p>
+            </div>
+            <div className="pref-theme-chips">
+              {Object.keys(THEMES).map((key) => {
+                const item = THEMES[key];
+                const isSelected = theme === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`pref-theme-chip ${isSelected ? 'active' : ''}`}
+                    onClick={() => setTheme && setTheme(key)}
+                    title={item.name}
+                  >
+                    <span className="chip-dot" style={{ backgroundColor: item.accent }} />
+                    <span className="chip-label">{item.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -254,13 +351,16 @@ export default function HomePage({
               <span className="preview-badge" style={{ color: currentDiffConfig.badgeColor, backgroundColor: currentDiffConfig.badgeBg }}>
                 {currentDiffConfig.name} Mode Preview
               </span>
+              <span className="preview-lang-badge">
+                {currentLangConfig.flag} {currentLangConfig.name}
+              </span>
             </div>
             <button
               type="button"
               className="preview-refresh-btn"
               onClick={() => {
-                const sample = getRandomParagraph(difficulty);
-                if (sample) setPreviewSnippet(sample.text);
+                const sample = getRandomParagraph(difficulty, language);
+                if (sample) setSampleParagraph(sample);
               }}
               title="Show another sample text"
             >
@@ -272,14 +372,29 @@ export default function HomePage({
           </div>
 
           <div className="preview-text-box">
-            <p className="preview-quote">"{previewSnippet}"</p>
+            {language === 'hi' ? (
+              <>
+                <div className="preview-devanagari-box">
+                  <span className="devanagari-tag">हिंदी देवनागरी पाठ (Devanagari Script):</span>
+                  <p className="devanagari-quote">{sampleParagraph?.text}</p>
+                </div>
+                {sampleParagraph?.romanText && (
+                  <div className="preview-roman-box">
+                    <span className="roman-tag">Type using standard English keys:</span>
+                    <p className="preview-quote">"{sampleParagraph.romanText}"</p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="preview-quote">"{sampleParagraph?.text}"</p>
+            )}
           </div>
 
           <div className="preview-footer">
             <div className="preview-meta">
               <span>Target: <strong>{currentDiffConfig.targetWpm}</strong></span>
               <span className="sep">•</span>
-              <span>Length: <strong>{previewSnippet.split(' ').length} words</strong></span>
+              <span>Length: <strong>{sampleParagraph?.text ? sampleParagraph.text.split(' ').length : 0} words</strong></span>
               <span className="sep">•</span>
               <span>Duration: <strong>{timerOption} seconds</strong></span>
             </div>
@@ -307,7 +422,7 @@ export default function HomePage({
           </div>
           <div className="stat-info">
             <span className="stat-num">{personalBest > 0 ? `${personalBest} WPM` : '--'}</span>
-            <span className="stat-sub">Personal Best ({timerOption}s - {currentDiffConfig.name})</span>
+            <span className="stat-sub">Personal Best ({currentLangConfig.badge} • {timerOption}s)</span>
           </div>
         </div>
 
@@ -368,12 +483,11 @@ export default function HomePage({
           </div>
           <div className="tip-box">
             <div className="tip-number">03</div>
-            <h4>Look Ahead</h4>
-            <p>Don't watch the letter you are currently pressing. Let your eyes glide 1 or 2 words ahead so your fingers can execute the transitions seamlessly.</p>
+            <h4>Hindi Typing on English Keys</h4>
+            <p>In Hindi mode, simply type the Romanized words with your English keyboard. The Devanagari live guide shows authentic Hindi in real time!</p>
           </div>
         </div>
       </section>
     </div>
   );
 }
-

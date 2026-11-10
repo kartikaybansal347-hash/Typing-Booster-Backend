@@ -6,7 +6,7 @@ import TypingArea from './components/TypingArea';
 import Controls from './components/Controls';
 import ResultsModal from './components/ResultsModal';
 import Footer from './components/Footer';
-import { getRandomParagraph, DIFFICULTY_CONFIGS } from './data/paragraphs';
+import { getRandomParagraph, DIFFICULTY_CONFIGS, LANGUAGES } from './data/paragraphs';
 import {
   calculateNetWPM,
   calculateGrossWPM,
@@ -18,11 +18,30 @@ import {
   getTotalTestsCompleted
 } from './utils/wpm';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
+import { convertKeystrokesToHindi, splitGraphemes } from './utils/transliterate';
+import { THEMES } from './data/themes';
 import './App.css';
 
 export default function App() {
   // Navigation View: 'home' or 'test'
   const [currentView, setCurrentView] = useState('home');
+
+  // Theme: 'cyber-violet' | 'carbon-gold' | 'nordic-frost' | 'dracula-synth' | 'matrix-hacker' | 'porcelain-clean'
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('typingbooster_theme');
+    return saved && THEMES[saved] ? saved : 'cyber-violet';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('typingbooster_theme', theme);
+  }, [theme]);
+
+  // Language Preference: 'en' (English) | 'hi' (Hindi on English Keyboard)
+  const [language, setLanguage] = useState(() => {
+    const saved = localStorage.getItem('typingbooster_language');
+    return saved && LANGUAGES[saved] ? saved : 'en';
+  });
 
   // Difficulty Level Preference: 'easy' | 'medium' | 'hard' | 'expert'
   const [difficulty, setDifficulty] = useState(() => {
@@ -40,13 +59,17 @@ export default function App() {
   const [isTesting, setIsTesting] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
 
-  // Initial Paragraph based on difficulty
+  // Initial Paragraph based on difficulty & language
   const [currentParagraph, setCurrentParagraph] = useState(() =>
-    getRandomParagraph(difficulty)
+    getRandomParagraph(difficulty, language)
   );
   const [words, setWords] = useState(() => currentParagraph.text.split(' '));
+  const [romanWords, setRomanWords] = useState(() =>
+    currentParagraph.romanText ? currentParagraph.romanText.split(' ') : []
+  );
   const [currWordIndex, setCurrWordIndex] = useState(0);
   const [currentInput, setCurrentInput] = useState('');
+  const [rawInput, setRawInput] = useState('');
   const [typedWords, setTypedWords] = useState([]); // Array of strings of typed words
 
   // Realtime Keystroke Metrics
@@ -58,9 +81,9 @@ export default function App() {
   const [finalStats, setFinalStats] = useState(null);
   const [pbInfo, setPbInfo] = useState(null);
   const [personalBest, setPersonalBest] = useState(() =>
-    getPersonalBest(timerOption, difficulty)
+    getPersonalBest(timerOption, difficulty, language)
   );
-  const [overallBest, setOverallBest] = useState(() => getOverallBestWpm());
+  const [overallBest, setOverallBest] = useState(() => getOverallBestWpm(language));
   const [totalTests, setTotalTests] = useState(() => getTotalTestsCompleted());
 
   // Audio Preference
@@ -71,25 +94,31 @@ export default function App() {
 
   // Mutable refs to prevent stale closures inside interval callbacks
   const wordsRef = useRef(words);
+  const romanWordsRef = useRef(romanWords);
   const currWordIndexRef = useRef(currWordIndex);
   const currentInputRef = useRef(currentInput);
+  const rawInputRef = useRef(rawInput);
   const typedWordsRef = useRef(typedWords);
   const rawKeystrokesRef = useRef(rawKeystrokes);
   const totalMistakesRef = useRef(totalMistakes);
   const wpmTimelineRef = useRef(wpmTimeline);
   const timerOptionRef = useRef(timerOption);
   const difficultyRef = useRef(difficulty);
+  const languageRef = useRef(language);
   const soundEnabledRef = useRef(soundEnabled);
 
   wordsRef.current = words;
+  romanWordsRef.current = romanWords;
   currWordIndexRef.current = currWordIndex;
   currentInputRef.current = currentInput;
+  rawInputRef.current = rawInput;
   typedWordsRef.current = typedWords;
   rawKeystrokesRef.current = rawKeystrokes;
   totalMistakesRef.current = totalMistakes;
   wpmTimelineRef.current = wpmTimeline;
   timerOptionRef.current = timerOption;
   difficultyRef.current = difficulty;
+  languageRef.current = language;
   soundEnabledRef.current = soundEnabled;
 
   const timerIntervalRef = useRef(null);
@@ -98,10 +127,12 @@ export default function App() {
 
   // Persist preferences
   useEffect(() => {
+    localStorage.setItem('typingbooster_language', language);
     localStorage.setItem('typingbooster_difficulty', difficulty);
     localStorage.setItem('typeflow_preferred_timer', timerOption.toString());
-    setPersonalBest(getPersonalBest(timerOption, difficulty));
-  }, [difficulty, timerOption]);
+    setPersonalBest(getPersonalBest(timerOption, difficulty, language));
+    setOverallBest(getOverallBestWpm(language));
+  }, [language, difficulty, timerOption]);
 
   useEffect(() => {
     localStorage.setItem('typeflow_sound', soundEnabled.toString());
@@ -134,14 +165,17 @@ export default function App() {
     const activeInput = currentInputRef.current;
 
     currentWords.forEach((targetWord, wIdx) => {
+      const targetG = splitGraphemes(targetWord);
+      const targetLen = targetG.length;
+
       if (wIdx < currentIndex) {
         const typed = currentTyped[wIdx] || '';
-        const targetLen = targetWord.length;
-        const typedLen = typed.length;
+        const typedG = splitGraphemes(typed);
+        const typedLen = typedG.length;
 
         for (let i = 0; i < targetLen; i++) {
           if (i < typedLen) {
-            if (typed[i] === targetWord[i]) correct++;
+            if (typedG[i] === targetG[i]) correct++;
             else incorrect++;
           } else {
             missed++;
@@ -156,19 +190,19 @@ export default function App() {
           incorrect++;
         }
       } else if (wIdx === currentIndex) {
-        const targetLen = targetWord.length;
-        const inputLen = activeInput.length;
+        const typedG = splitGraphemes(activeInput);
+        const inputLen = typedG.length;
 
         for (let i = 0; i < inputLen; i++) {
           if (i < targetLen) {
-            if (activeInput[i] === targetWord[i]) correct++;
+            if (typedG[i] === targetG[i]) correct++;
             else incorrect++;
           } else {
             extra++;
           }
         }
       } else {
-        missed += targetWord.length;
+        missed += targetLen;
       }
     });
 
@@ -186,6 +220,7 @@ export default function App() {
 
     const currentDuration = timerOptionRef.current;
     const currentDiff = difficultyRef.current;
+    const currentLang = languageRef.current;
     const elapsedSeconds = startTimeRef.current
       ? Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000))
       : currentDuration;
@@ -213,11 +248,11 @@ export default function App() {
 
     const consistency = calculateConsistency(finalTimeline.map(t => t.wpm));
 
-    // Save Personal Best with difficulty
-    const pbResult = savePersonalBest(currentDuration, netWpm, currentDiff);
+    // Save Personal Best with difficulty & language
+    const pbResult = savePersonalBest(currentDuration, netWpm, currentDiff, currentLang);
     setPbInfo(pbResult);
     setPersonalBest(pbResult.newBest);
-    setOverallBest(getOverallBestWpm());
+    setOverallBest(getOverallBestWpm(currentLang));
     setTotalTests(getTotalTestsCompleted());
 
     setFinalStats({
@@ -230,7 +265,8 @@ export default function App() {
       timeline: finalTimeline,
       duration: currentDuration,
       actualDuration,
-      difficulty: currentDiff
+      difficulty: currentDiff,
+      language: currentLang
     });
 
     if (soundEnabledRef.current) {
@@ -243,7 +279,7 @@ export default function App() {
   /**
    * Reset test state
    */
-  const restartTest = useCallback((newParagraph = false, customDiff = null) => {
+  const restartTest = useCallback((newParagraph = false, customDiff = null, customLang = null) => {
     clearCurrentTimer();
     setIsTesting(false);
     setIsFinished(false);
@@ -251,6 +287,8 @@ export default function App() {
     setTimeLeft(currentOpt);
     setCurrWordIndex(0);
     setCurrentInput('');
+    setRawInput('');
+    rawInputRef.current = '';
     setTypedWords([]);
     setRawKeystrokes(0);
     setTotalMistakes(0);
@@ -263,20 +301,33 @@ export default function App() {
     totalMistakesRef.current = 0;
 
     const useDiff = customDiff || difficultyRef.current;
+    const useLang = customLang || languageRef.current;
 
-    if (newParagraph || customDiff) {
-      const nextPara = getRandomParagraph(useDiff, currentParagraph?.id);
-      setCurrentParagraph(nextPara);
-      setWords(nextPara.text.split(' '));
-    } else {
-      setWords(currentParagraph.text.split(' '));
+    let targetPara = currentParagraph;
+    if (newParagraph || customDiff || customLang || !targetPara) {
+      targetPara = getRandomParagraph(useDiff, useLang, currentParagraph?.id);
+      setCurrentParagraph(targetPara);
     }
+    const currentWords = targetPara.text.split(' ');
+    setWords(currentWords);
+    wordsRef.current = currentWords;
+
+    const rWords = targetPara.romanText ? targetPara.romanText.split(' ') : [];
+    setRomanWords(rWords);
+    romanWordsRef.current = rWords;
   }, [clearCurrentTimer, currentParagraph]);
+
+  // When language changes from HomePage or Header
+  const handleLanguageChange = (newLang) => {
+    setLanguage(newLang);
+    languageRef.current = newLang;
+    restartTest(true, difficulty, newLang);
+  };
 
   // When difficulty changes from HomePage or Header
   const handleDifficultyChange = (newDiff) => {
     setDifficulty(newDiff);
-    restartTest(true, newDiff);
+    restartTest(true, newDiff, language);
   };
 
   // When timer duration is switched
@@ -289,6 +340,8 @@ export default function App() {
     setTimeLeft(newTime);
     setCurrWordIndex(0);
     setCurrentInput('');
+    setRawInput('');
+    rawInputRef.current = '';
     setTypedWords([]);
     setRawKeystrokes(0);
     setTotalMistakes(0);
@@ -302,14 +355,18 @@ export default function App() {
   };
 
   // Start test from Home Page
-  const handleStartTest = useCallback((optDiff = null) => {
+  const handleStartTest = useCallback((optDiff = null, optLang = null) => {
     const diffToUse = optDiff || difficulty;
+    const langToUse = optLang || language;
     if (optDiff && optDiff !== difficulty) {
       setDifficulty(optDiff);
     }
-    restartTest(true, diffToUse);
+    if (optLang && optLang !== language) {
+      setLanguage(optLang);
+    }
+    restartTest(true, diffToUse, langToUse);
     setCurrentView('test');
-  }, [difficulty, restartTest]);
+  }, [difficulty, language, restartTest]);
 
   /**
    * Start timer on first keystroke
@@ -350,7 +407,7 @@ export default function App() {
   }, [clearCurrentTimer, computeCharacterMetrics]);
 
   /**
-   * Keystroke handler
+   * Keystroke handler: supports standard English & real-time Hindi transliteration
    */
   const handleCharInput = (char) => {
     if (isFinished) return;
@@ -363,8 +420,34 @@ export default function App() {
     rawKeystrokesRef.current += 1;
 
     const targetWord = wordsRef.current[currWordIndexRef.current] || '';
-    const charIndex = currentInputRef.current.length;
-    const isCorrect = charIndex < targetWord.length && char === targetWord[charIndex];
+    const targetRoman = romanWordsRef.current[currWordIndexRef.current] || '';
+    const isHindi = languageRef.current === 'hi';
+
+    let nextInput = '';
+    let isCorrect = false;
+
+    if (isHindi) {
+      const nextRaw = rawInputRef.current + char;
+      rawInputRef.current = nextRaw;
+      setRawInput(nextRaw);
+
+      nextInput = convertKeystrokesToHindi(nextRaw, targetWord, targetRoman);
+      setCurrentInput(nextInput);
+      currentInputRef.current = nextInput;
+
+      const targetG = splitGraphemes(targetWord);
+      const typedG = splitGraphemes(nextInput);
+      isCorrect = typedG.every((g, idx) => idx < targetG.length && g === targetG[idx]);
+    } else {
+      const charIndex = currentInputRef.current.length;
+      isCorrect = charIndex < targetWord.length && char === targetWord[charIndex];
+
+      if (currentInputRef.current.length < targetWord.length + 10) {
+        nextInput = currentInputRef.current + char;
+        setCurrentInput(nextInput);
+        currentInputRef.current = nextInput;
+      }
+    }
 
     if (soundEnabledRef.current) {
       if (isCorrect) {
@@ -377,13 +460,6 @@ export default function App() {
     if (!isCorrect) {
       setTotalMistakes(m => m + 1);
       totalMistakesRef.current += 1;
-    }
-
-    // Limit extra characters beyond target word to 10
-    if (currentInputRef.current.length < targetWord.length + 10) {
-      const nextInput = currentInputRef.current + char;
-      setCurrentInput(nextInput);
-      currentInputRef.current = nextInput;
     }
   };
 
@@ -406,20 +482,34 @@ export default function App() {
     rawKeystrokesRef.current += 1;
 
     const targetWord = wordsRef.current[currWordIndexRef.current] || '';
+    const isHindi = languageRef.current === 'hi';
 
-    // If user hit space before finishing the word, count remaining characters as missed errors
-    if (activeInput.length < targetWord.length) {
-      const missedCount = targetWord.length - activeInput.length;
-      setTotalMistakes(m => m + missedCount);
-      totalMistakesRef.current += missedCount;
+    const targetG = splitGraphemes(targetWord);
+    const typedG = splitGraphemes(activeInput);
+
+    if (typedG.length < targetG.length) {
+      const isJustMissingPunct = isHindi && targetWord.endsWith('।') && activeInput + '।' === targetWord;
+      if (!isJustMissingPunct) {
+        const missedCount = targetG.length - typedG.length;
+        setTotalMistakes(m => m + missedCount);
+        totalMistakesRef.current += missedCount;
+      }
     }
 
-    const newTypedWords = [...typedWordsRef.current, activeInput];
+    // Auto-normalize trailing purna viram if user skipped period key
+    let committedWord = activeInput;
+    if (isHindi && targetWord.endsWith('।') && activeInput + '।' === targetWord) {
+      committedWord = targetWord;
+    }
+
+    const newTypedWords = [...typedWordsRef.current, committedWord];
     setTypedWords(newTypedWords);
     typedWordsRef.current = newTypedWords;
 
     setCurrentInput('');
     currentInputRef.current = '';
+    rawInputRef.current = '';
+    setRawInput('');
 
     const nextIndex = currWordIndexRef.current + 1;
     setCurrWordIndex(nextIndex);
@@ -427,10 +517,15 @@ export default function App() {
 
     // Endless text streaming: if user approaches the end of the text pool, append another paragraph!
     if (nextIndex >= wordsRef.current.length - 8) {
-      const additionalPara = getRandomParagraph(difficultyRef.current);
+      const additionalPara = getRandomParagraph(difficultyRef.current, languageRef.current);
       const extraWords = additionalPara.text.split(' ');
       setWords(prev => [...prev, ...extraWords]);
       wordsRef.current = [...wordsRef.current, ...extraWords];
+      if (additionalPara.romanText) {
+        const extraRoman = additionalPara.romanText.split(' ');
+        setRomanWords(prev => [...prev, ...extraRoman]);
+        romanWordsRef.current = [...romanWordsRef.current, ...extraRoman];
+      }
     }
   };
 
@@ -444,23 +539,54 @@ export default function App() {
       playKeyClick();
     }
 
-    if (currentInputRef.current.length > 0) {
-      const nextInput = ctrlKey ? '' : currentInputRef.current.slice(0, -1);
-      setCurrentInput(nextInput);
-      currentInputRef.current = nextInput;
-    } else if (currWordIndexRef.current > 0) {
-      // Go back to the previous word
-      const prevWord = typedWordsRef.current[typedWordsRef.current.length - 1];
-      const newTypedWords = typedWordsRef.current.slice(0, -1);
-      setTypedWords(newTypedWords);
-      typedWordsRef.current = newTypedWords;
+    const isHindi = languageRef.current === 'hi';
 
-      const prevIndex = currWordIndexRef.current - 1;
-      setCurrWordIndex(prevIndex);
-      currWordIndexRef.current = prevIndex;
+    if (isHindi) {
+      if (rawInputRef.current.length > 0 || currentInputRef.current.length > 0) {
+        const nextRaw = ctrlKey ? '' : rawInputRef.current.slice(0, -1);
+        rawInputRef.current = nextRaw;
+        setRawInput(nextRaw);
 
-      setCurrentInput(prevWord || '');
-      currentInputRef.current = prevWord || '';
+        const targetWord = wordsRef.current[currWordIndexRef.current] || '';
+        const targetRoman = romanWordsRef.current[currWordIndexRef.current] || '';
+        const nextDev = convertKeystrokesToHindi(nextRaw, targetWord, targetRoman);
+        setCurrentInput(nextDev);
+        currentInputRef.current = nextDev;
+      } else if (currWordIndexRef.current > 0) {
+        // Go back to the previous word
+        const prevWord = typedWordsRef.current[typedWordsRef.current.length - 1];
+        const newTypedWords = typedWordsRef.current.slice(0, -1);
+        setTypedWords(newTypedWords);
+        typedWordsRef.current = newTypedWords;
+
+        const prevIndex = currWordIndexRef.current - 1;
+        setCurrWordIndex(prevIndex);
+        currWordIndexRef.current = prevIndex;
+
+        setCurrentInput(prevWord || '');
+        currentInputRef.current = prevWord || '';
+        rawInputRef.current = '';
+        setRawInput('');
+      }
+    } else {
+      if (currentInputRef.current.length > 0) {
+        const nextInput = ctrlKey ? '' : currentInputRef.current.slice(0, -1);
+        setCurrentInput(nextInput);
+        currentInputRef.current = nextInput;
+      } else if (currWordIndexRef.current > 0) {
+        // Go back to the previous word
+        const prevWord = typedWordsRef.current[typedWordsRef.current.length - 1];
+        const newTypedWords = typedWordsRef.current.slice(0, -1);
+        setTypedWords(newTypedWords);
+        typedWordsRef.current = newTypedWords;
+
+        const prevIndex = currWordIndexRef.current - 1;
+        setCurrWordIndex(prevIndex);
+        currWordIndexRef.current = prevIndex;
+
+        setCurrentInput(prevWord || '');
+        currentInputRef.current = prevWord || '';
+      }
     }
   };
 
@@ -525,6 +651,8 @@ export default function App() {
       <Header
         currentView={currentView}
         setCurrentView={setCurrentView}
+        language={language}
+        setLanguage={handleLanguageChange}
         difficulty={difficulty}
         setDifficulty={handleDifficultyChange}
         timerOption={timerOption}
@@ -533,11 +661,17 @@ export default function App() {
         soundEnabled={soundEnabled}
         setSoundEnabled={setSoundEnabled}
         personalBest={personalBest}
+        theme={theme}
+        setTheme={setTheme}
       />
 
       <main className="main-content">
         {currentView === 'home' ? (
           <HomePage
+            theme={theme}
+            setTheme={setTheme}
+            language={language}
+            setLanguage={handleLanguageChange}
             difficulty={difficulty}
             setDifficulty={handleDifficultyChange}
             timerOption={timerOption}
@@ -558,19 +692,23 @@ export default function App() {
               accuracy={liveAcc}
               errorCount={totalMistakes}
               difficulty={difficulty}
+              language={language}
               isTesting={isTesting}
             />
 
             <TypingArea
               words={words}
+              romanWords={romanWords}
               typedWords={typedWords}
               currentInput={currentInput}
+              rawInput={rawInput}
               currWordIndex={currWordIndex}
               onCharInput={handleCharInput}
               onBackspace={handleBackspace}
               onSpace={handleSpace}
               isTesting={isTesting}
               isFinished={isFinished}
+              language={language}
             />
 
             <Controls
@@ -583,6 +721,7 @@ export default function App() {
           <ResultsModal
             stats={finalStats}
             difficulty={difficulty}
+            language={language}
             pbInfo={pbInfo}
             onRestart={() => restartTest(false)}
             onNextParagraph={() => restartTest(true)}

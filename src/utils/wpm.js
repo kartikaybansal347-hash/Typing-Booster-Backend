@@ -57,14 +57,19 @@ export function calculateConsistency(wpmHistory) {
 const PB_STORAGE_PREFIX = "typeflow_pb_";
 const TESTS_COUNT_KEY = "typeflow_total_tests";
 
-export function getPersonalBest(duration, difficulty = 'medium') {
+export function getPersonalBest(duration, difficulty = 'medium', language = 'en') {
   try {
-    // Check specific difficulty+duration first
-    const specificKey = `${PB_STORAGE_PREFIX}${difficulty}_${duration}`;
-    const specificSaved = localStorage.getItem(specificKey);
-    if (specificSaved) return parseInt(specificSaved, 10);
+    // 1. Check language + difficulty + duration
+    const langKey = `${PB_STORAGE_PREFIX}${language}_${difficulty}_${duration}`;
+    const langSaved = localStorage.getItem(langKey);
+    if (langSaved) return parseInt(langSaved, 10);
 
-    // Fallback to legacy duration-only key
+    // 2. Check difficulty + duration
+    const diffKey = `${PB_STORAGE_PREFIX}${difficulty}_${duration}`;
+    const diffSaved = localStorage.getItem(diffKey);
+    if (diffSaved) return parseInt(diffSaved, 10);
+
+    // 3. Fallback to legacy duration-only key
     const legacySaved = localStorage.getItem(`${PB_STORAGE_PREFIX}${duration}`);
     return legacySaved ? parseInt(legacySaved, 10) : 0;
   } catch (err) {
@@ -73,12 +78,13 @@ export function getPersonalBest(duration, difficulty = 'medium') {
   }
 }
 
-export function savePersonalBest(duration, wpm, difficulty = 'medium') {
+export function savePersonalBest(duration, wpm, difficulty = 'medium', language = 'en') {
   try {
-    const specificKey = `${PB_STORAGE_PREFIX}${difficulty}_${duration}`;
+    const langKey = `${PB_STORAGE_PREFIX}${language}_${difficulty}_${duration}`;
+    const diffKey = `${PB_STORAGE_PREFIX}${difficulty}_${duration}`;
     const legacyKey = `${PB_STORAGE_PREFIX}${duration}`;
 
-    const currentPB = getPersonalBest(duration, difficulty);
+    const currentPB = getPersonalBest(duration, difficulty, language);
     const legacyPB = parseInt(localStorage.getItem(legacyKey) || '0', 10);
 
     // Increment completed test count
@@ -89,8 +95,12 @@ export function savePersonalBest(duration, wpm, difficulty = 'medium') {
       localStorage.setItem(legacyKey, wpm.toString());
     }
 
+    if (wpm > (parseInt(localStorage.getItem(diffKey) || '0', 10))) {
+      localStorage.setItem(diffKey, wpm.toString());
+    }
+
     if (wpm > currentPB) {
-      localStorage.setItem(specificKey, wpm.toString());
+      localStorage.setItem(langKey, wpm.toString());
       return { isNewBest: true, previousBest: currentPB, newBest: wpm };
     }
     return { isNewBest: false, previousBest: currentPB, newBest: currentPB };
@@ -108,7 +118,7 @@ export function getTotalTestsCompleted() {
   }
 }
 
-export function getOverallBestWpm() {
+export function getOverallBestWpm(language = 'en') {
   try {
     let maxWpm = 0;
     const durations = [15, 30, 60, 120];
@@ -118,8 +128,10 @@ export function getOverallBestWpm() {
       const leg = parseInt(localStorage.getItem(`${PB_STORAGE_PREFIX}${d}`) || '0', 10);
       if (leg > maxWpm) maxWpm = leg;
       difficulties.forEach(diff => {
-        const val = parseInt(localStorage.getItem(`${PB_STORAGE_PREFIX}${diff}_${d}`) || '0', 10);
-        if (val > maxWpm) maxWpm = val;
+        const valDiff = parseInt(localStorage.getItem(`${PB_STORAGE_PREFIX}${diff}_${d}`) || '0', 10);
+        if (valDiff > maxWpm) maxWpm = valDiff;
+        const valLang = parseInt(localStorage.getItem(`${PB_STORAGE_PREFIX}${language}_${diff}_${d}`) || '0', 10);
+        if (valLang > maxWpm) maxWpm = valLang;
       });
     });
     return maxWpm;

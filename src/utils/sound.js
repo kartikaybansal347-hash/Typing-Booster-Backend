@@ -71,7 +71,7 @@ export function playKeyClick() {
     osc.start(now);
     osc.stop(now + 0.04);
     noise.stop(now + 0.03);
-  } catch (e) {
+  } catch {
     // Audio context may fail if restricted by user gesture
   }
 }
@@ -100,7 +100,7 @@ export function playErrorClick() {
 
     osc.start(now);
     osc.stop(now + 0.07);
-  } catch (e) {}
+  } catch {}
 }
 
 /**
@@ -132,5 +132,5 @@ export function playFinishFanfare() {
       osc.start(startTime);
       osc.stop(startTime + 0.4);
     });
-  } catch (e) {}
+  } catch {}
 }

@@ -1,26 +1,39 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { DIFFICULTY_CONFIGS } from '../data/paragraphs';
+import { DIFFICULTY_CONFIGS, LANGUAGES } from '../data/paragraphs';
+import ThemeSwitcher from './ThemeSwitcher';
 
 export default function Header({
   currentView,
   setCurrentView,
+  language = 'en',
+  setLanguage,
   difficulty,
   setDifficulty,
   timerOption,
   setTimerOption,
   soundEnabled,
   setSoundEnabled,
-  personalBest
+  personalBest,
+  theme,
+  setTheme
 }) {
   const timerOptions = [15, 30, 60, 120];
   const activeDiff = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
+  const activeLang = LANGUAGES[language] || LANGUAGES.en;
+
   const [diffMenuOpen, setDiffMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+
   const diffMenuRef = useRef(null);
+  const langMenuRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (diffMenuRef.current && !diffMenuRef.current.contains(e.target)) {
         setDiffMenuOpen(false);
+      }
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target)) {
+        setLangMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -77,6 +90,54 @@ export default function Header({
       </div>
 
       <div className="header-center">
+        {/* Language Switcher Dropdown */}
+        <div className="header-lang-container" ref={langMenuRef}>
+          <button
+            type="button"
+            className="header-lang-pill"
+            onClick={() => setLangMenuOpen(!langMenuOpen)}
+            title="Switch typing language"
+          >
+            <span className="lang-pill-flag">{activeLang.flag}</span>
+            <span className="lang-pill-name">{activeLang.name}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          {langMenuOpen && (
+            <div className="header-lang-dropdown">
+              <div className="lang-dropdown-header">Typing Language</div>
+              {Object.keys(LANGUAGES).map((key) => {
+                const lang = LANGUAGES[key];
+                const isSelected = language === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`lang-dropdown-item ${isSelected ? 'active' : ''}`}
+                    onClick={() => {
+                      setLanguage(key);
+                      setLangMenuOpen(false);
+                    }}
+                  >
+                    <span className="lang-dropdown-flag">{lang.flag}</span>
+                    <div className="lang-dropdown-info">
+                      <span className="lang-dropdown-title">{lang.name}</span>
+                      <span className="lang-dropdown-sub">{lang.nativeName}</span>
+                    </div>
+                    {isSelected && (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent-yellow)" strokeWidth="2.5">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {/* Difficulty Pill with Quick Dropdown */}
         <div className="header-diff-container" ref={diffMenuRef}>
           <button
@@ -144,8 +205,10 @@ export default function Header({
       </div>
 
       <div className="header-actions">
+        <ThemeSwitcher theme={theme} setTheme={setTheme} />
+
         {personalBest > 0 && (
-          <div className="pb-badge" title={`Personal best for ${activeDiff.name} (${timerOption}s)`}>
+          <div className="pb-badge" title={`Personal best for ${activeLang.name} - ${activeDiff.name} (${timerOption}s)`}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>

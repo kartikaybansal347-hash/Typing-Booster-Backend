@@ -1,15 +1,19 @@
 import React, { useRef, useState, useLayoutEffect, useEffect } from 'react';
+import { splitGraphemes } from '../utils/transliterate';
 
 export default function TypingArea({
   words,
+  romanWords = [],
   typedWords,
   currentInput,
+  rawInput = '',
   currWordIndex,
   onCharInput,
   onBackspace,
   onSpace,
   isTesting,
-  isFinished
+  isFinished,
+  language = 'en'
 }) {
   const wordsBoxRef = useRef(null);
   const activeWordRef = useRef(null);
@@ -45,6 +49,13 @@ export default function TypingArea({
     };
   }, [isFinished, currWordIndex]);
 
+  // Reset scroll to top when test restarts or new words load
+  useEffect(() => {
+    if (currWordIndex === 0 && wordsBoxRef.current) {
+      wordsBoxRef.current.scrollTop = 0;
+    }
+  }, [currWordIndex, words]);
+
   // Caret calculation & smooth line scrolling
   useLayoutEffect(() => {
     if (!wordsBoxRef.current || !activeWordRef.current) return;
@@ -59,31 +70,27 @@ export default function TypingArea({
 
       if (charEls.length === 0) return;
 
-      let caretLeft = 0;
-      let caretTop = 0;
-      let caretHeight = 32;
+      const inputLen = splitGraphemes(currentInput).length;
 
-      const inputLen = currentInput.length;
+      // Caret X & Y in words-box content space
+      let targetCharEl = null;
+      let isAtEnd = false;
 
       if (inputLen === 0) {
-        // Position at the left edge of the first character of the word
-        const firstCharRect = charEls[0].getBoundingClientRect();
-        caretLeft = firstCharRect.left - boxRect.left;
-        caretTop = firstCharRect.top - boxRect.top;
-        caretHeight = firstCharRect.height;
+        targetCharEl = charEls[0];
+        isAtEnd = false;
       } else if (inputLen < charEls.length) {
-        // Position at the left edge of the upcoming character in the word
-        const nextCharRect = charEls[inputLen].getBoundingClientRect();
-        caretLeft = nextCharRect.left - boxRect.left;
-        caretTop = nextCharRect.top - boxRect.top;
-        caretHeight = nextCharRect.height;
+        targetCharEl = charEls[inputLen];
+        isAtEnd = false;
       } else {
-        // User typed all letters or extra letters: position at right edge of the last character
-        const lastCharRect = charEls[charEls.length - 1].getBoundingClientRect();
-        caretLeft = lastCharRect.right - boxRect.left;
-        caretTop = lastCharRect.top - boxRect.top;
-        caretHeight = lastCharRect.height;
+        targetCharEl = charEls[charEls.length - 1];
+        isAtEnd = true;
       }
+
+      const charRect = targetCharEl.getBoundingClientRect();
+      const caretLeft = (isAtEnd ? charRect.right : charRect.left) - boxRect.left + box.scrollLeft;
+      const caretTop = charRect.top - boxRect.top + box.scrollTop;
+      const caretHeight = charRect.height > 0 ? charRect.height : 32;
 
       setCaretPos({
         left: Math.max(0, caretLeft),
@@ -93,19 +100,23 @@ export default function TypingArea({
       });
 
       // Discrete line-based smooth scroll: keep active line in view
+      // Line 1 is at ~0px, Line 2 is at ~54px, Line 3 is at ~108px.
       const wordOffsetTop = wordEl.offsetTop;
-      const lineHeight = charEls[0]?.offsetHeight ? charEls[0].offsetHeight * 1.6 : 48;
-      
-      // If active word is below the 2nd line, scroll so the active line stays centered
-      if (wordOffsetTop > lineHeight) {
-        const targetScroll = Math.max(0, wordOffsetTop - lineHeight);
-        if (Math.abs(box.scrollTop - targetScroll) > 10) {
+      const style = window.getComputedStyle(box);
+      const rowGap = parseFloat(style.rowGap) || 10;
+      const singleLineHeight = (wordEl.offsetHeight || 44) + rowGap;
+
+      // Only scroll when the active line drops to line 3 or deeper (> 1.4 lines)
+      // to keep the active line centered (as the second line in view)
+      if (wordOffsetTop > singleLineHeight * 1.4) {
+        const targetScroll = Math.max(0, wordOffsetTop - singleLineHeight);
+        if (Math.abs(box.scrollTop - targetScroll) > 4) {
           box.scrollTo({
             top: targetScroll,
             behavior: 'smooth'
           });
         }
-      } else if (box.scrollTop > 0 && wordOffsetTop <= lineHeight) {
+      } else if (box.scrollTop > 0 && wordOffsetTop <= singleLineHeight * 1.4) {
         box.scrollTo({ top: 0, behavior: 'smooth' });
       }
     };
@@ -204,6 +215,25 @@ export default function TypingArea({
         </div>
       )}
 
+      {/* Hindi Devanagari Live Reading Guide */}
+      {language === 'hi' && (
+        <div className="hindi-devanagari-panel">
+          <div className="hindi-panel-header">
+            <span className="hindi-panel-flag">🇮🇳</span>
+            <span className="hindi-panel-title">Hindi Devanagari Typing Mode</span>
+            <span className="hindi-panel-hint">Type using English keyboard — letters automatically convert to Hindi Devanagari!</span>
+          </div>
+          {rawInput && (
+            <div className="hindi-live-stream-bar">
+              <span className="stream-label">Keystrokes:</span>
+              <span className="stream-raw">{rawInput}</span>
+              <span className="stream-arrow">➔</span>
+              <span className="stream-hindi">{currentInput}</span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Words Box */}
       <div ref={wordsBoxRef} className="words-box">
         {/* Smooth Floating Caret */}
@@ -226,12 +256,13 @@ export default function TypingArea({
             ? currentInput
             : '';
 
-          const originalChars = word.split('');
-          const typedChars = typedWord.split('');
+          const originalChars = splitGraphemes(word);
+          const typedChars = splitGraphemes(typedWord);
 
           // Calculate extra typed letters (if any)
           const extraChars = typedChars.slice(originalChars.length);
           const hasError = isPastWord && typedWord !== word;
+          const activeRoman = language === 'hi' && romanWords && romanWords[wIdx] ? romanWords[wIdx] : '';
 
           return (
             <div
@@ -243,14 +274,14 @@ export default function TypingArea({
                 let charStatus = 'upcoming';
 
                 if (isPastWord) {
-                  if (cIdx < typedWord.length) {
-                    charStatus = typedWord[cIdx] === targetChar ? 'correct' : 'incorrect';
+                  if (cIdx < typedChars.length) {
+                    charStatus = typedChars[cIdx] === targetChar ? 'correct' : 'incorrect';
                   } else {
                     charStatus = 'missed';
                   }
                 } else if (isCurrentWord) {
-                  if (cIdx < currentInput.length) {
-                    charStatus = currentInput[cIdx] === targetChar ? 'correct' : 'incorrect';
+                  if (cIdx < typedChars.length) {
+                    charStatus = typedChars[cIdx] === targetChar ? 'correct' : 'incorrect';
                   } else {
                     charStatus = 'upcoming';
                   }
@@ -275,6 +306,13 @@ export default function TypingArea({
                   {extraChar}
                 </span>
               ))}
+
+              {/* Active phonetic English keystroke guide pill */}
+              {isCurrentWord && activeRoman && (
+                <div className="active-word-roman-pill" title="English keyboard typing guide">
+                  <span className="roman-pill-key">{activeRoman}</span>
+                </div>
+              )}
             </div>
           );
         })}

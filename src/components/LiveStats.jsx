@@ -8,6 +8,7 @@ export default function LiveStats({
   accuracy,
   errorCount,
   difficulty = 'medium',
+  language = 'en',
   isTesting
 }) {
   const progressPercent = totalTime > 0 ? ((totalTime - timeLeft) / totalTime) * 100 : 0;
@@ -40,6 +41,14 @@ export default function LiveStats({
         <div className="stat-label">errors</div>
         <div className={`stat-value ${errorCount > 0 ? 'text-error' : ''}`}>
           {errorCount}
+        </div>
+      </div>
+
+      {/* Language badge */}
+      <div className="stat-group language-tag">
+        <div className="stat-label">lang</div>
+        <div className="lang-stat-badge">
+          {language === 'hi' ? '🇮🇳 Hindi' : '🇬🇧 English'}
         </div>
       </div>
 

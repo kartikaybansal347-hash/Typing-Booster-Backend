@@ -4,6 +4,7 @@ import { DIFFICULTY_CONFIGS } from '../data/paragraphs';
 export default function ResultsModal({
   stats,
   difficulty = 'medium',
+  language = 'en',
   pbInfo,
   onRestart,
   onNextParagraph,
@@ -25,7 +26,7 @@ export default function ResultsModal({
   const diffConfig = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
 
   const handleCopy = () => {
-    const text = `⚡ TypingBooster Results:\n• WPM: ${netWpm} (Gross: ${grossWpm})\n• Accuracy: ${accuracy}%\n• Errors: ${errorCount}\n• Difficulty: ${diffConfig.name}\n• Mode: ${duration}s test\n• Consistency: ${consistency}%\nTested on TypingBooster Adaptive Typing Speed Platform`;
+    const text = `⚡ TypingBooster Results:\n• WPM: ${netWpm} (Gross: ${grossWpm})\n• Accuracy: ${accuracy}%\n• Errors: ${errorCount}\n• Language: ${language === 'hi' ? 'Hindi (English Keyboard)' : 'English'}\n• Difficulty: ${diffConfig.name}\n• Mode: ${duration}s test\n• Consistency: ${consistency}%\nTested on TypingBooster Bilingual Typing Speed Platform`;
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
@@ -124,6 +125,13 @@ export default function ResultsModal({
 
         {/* Detailed Breakdown Grid */}
         <div className="breakdown-grid">
+          <div className="breakdown-item">
+            <span className="item-label">language</span>
+            <span className="item-value text-yellow">
+              {language === 'hi' ? '🇮🇳 Hindi (Devanagari)' : '🇬🇧 English'}
+            </span>
+          </div>
+
           <div className="breakdown-item">
             <span className="item-label">difficulty</span>
             <span
