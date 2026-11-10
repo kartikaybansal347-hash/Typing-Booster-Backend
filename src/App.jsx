@@ -19,23 +19,11 @@ import {
 } from './utils/wpm';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
 import { convertKeystrokesToHindi, splitGraphemes } from './utils/transliterate';
-import { THEMES } from './data/themes';
 import './App.css';
 
 export default function App() {
   // Navigation View: 'home' or 'test'
   const [currentView, setCurrentView] = useState('home');
-
-  // Theme: 'cyber-violet' | 'carbon-gold' | 'nordic-frost' | 'dracula-synth' | 'matrix-hacker' | 'porcelain-clean'
-  const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('typingbooster_theme');
-    return saved && THEMES[saved] ? saved : 'cyber-violet';
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('typingbooster_theme', theme);
-  }, [theme]);
 
   // Language Preference: 'en' (English) | 'hi' (Hindi on English Keyboard)
   const [language, setLanguage] = useState(() => {
@@ -661,15 +649,11 @@ export default function App() {
         soundEnabled={soundEnabled}
         setSoundEnabled={setSoundEnabled}
         personalBest={personalBest}
-        theme={theme}
-        setTheme={setTheme}
       />
 
       <main className="main-content">
         {currentView === 'home' ? (
           <HomePage
-            theme={theme}
-            setTheme={setTheme}
             language={language}
             setLanguage={handleLanguageChange}
             difficulty={difficulty}

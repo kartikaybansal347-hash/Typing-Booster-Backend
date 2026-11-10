@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { DIFFICULTY_CONFIGS, LANGUAGES } from '../data/paragraphs';
-import ThemeSwitcher from './ThemeSwitcher';
 
 export default function Header({
   currentView,
@@ -13,9 +12,7 @@ export default function Header({
   setTimerOption,
   soundEnabled,
   setSoundEnabled,
-  personalBest,
-  theme,
-  setTheme
+  personalBest
 }) {
   const timerOptions = [15, 30, 60, 120];
   const activeDiff = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
@@ -205,8 +202,6 @@ export default function Header({
       </div>
 
       <div className="header-actions">
-        <ThemeSwitcher theme={theme} setTheme={setTheme} />
-
         {personalBest > 0 && (
           <div className="pb-badge" title={`Personal best for ${activeLang.name} - ${activeDiff.name} (${timerOption}s)`}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
