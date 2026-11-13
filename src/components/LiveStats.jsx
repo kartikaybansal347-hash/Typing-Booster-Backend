@@ -59,10 +59,12 @@ export default function LiveStats({
           className="difficulty-badge"
           style={{
             color: diffConfig.badgeColor,
-            backgroundColor: diffConfig.badgeBg,
-            borderColor: `${diffConfig.badgeColor}40`
+            background: `linear-gradient(135deg, ${diffConfig.badgeBg}, rgba(15, 23, 42, 0.4))`,
+            borderColor: `${diffConfig.badgeColor}80`,
+            boxShadow: `0 12px 24px -18px ${diffConfig.badgeColor}`
           }}
         >
+          <span className="difficulty-badge-dot" />
           {diffConfig.name}
         </div>
       </div>
