@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Header from './components/Header';
 import HomePage from './components/HomePage';
+import ProfilePage from './components/ProfilePage';
 import LiveStats from './components/LiveStats';
 import TypingArea from './components/TypingArea';
 import Controls from './components/Controls';
@@ -15,8 +16,11 @@ import {
   getPersonalBest,
   savePersonalBest,
   getOverallBestWpm,
-  getTotalTestsCompleted
+  getTotalTestsCompleted,
+  recordDailyActivity,
+  getDailyActivity
 } from './utils/wpm';
+import { saveResult } from './utils/api';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
 import {
   convertKeystrokesToHindi,
@@ -86,6 +90,7 @@ export default function App() {
   );
   const [overallBest, setOverallBest] = useState(() => getOverallBestWpm(language));
   const [totalTests, setTotalTests] = useState(() => getTotalTestsCompleted());
+  const [activityData, setActivityData] = useState(() => getDailyActivity());
 
   // Audio Preference
   const [soundEnabled, setSoundEnabled] = useState(() => {
@@ -257,6 +262,10 @@ export default function App() {
 
     // Save Personal Best with difficulty & language
     const pbResult = savePersonalBest(currentDuration, netWpm, currentDiff, currentLang);
+    recordDailyActivity(netWpm);
+    setActivityData(getDailyActivity());
+    // Save to MongoDB backend (fire-and-forget)
+    saveResult({ wpm: netWpm, grossWpm, accuracy, errorCount: totalMistakesRef.current, consistency, duration: currentDuration, difficulty: currentDiff, language: currentLang });
     setPbInfo(pbResult);
     setPersonalBest(pbResult.newBest);
     setOverallBest(getOverallBestWpm(currentLang));
@@ -702,7 +711,9 @@ export default function App() {
       />
 
       <main className="main-content">
-        {currentView === 'home' ? (
+        {currentView === 'profile' ? (
+          <ProfilePage onGoHome={() => setCurrentView('home')} />
+        ) : currentView === 'home' ? (
           <HomePage
             language={language}
             setLanguage={handleLanguageChange}
@@ -717,6 +728,7 @@ export default function App() {
             personalBest={personalBest}
             overallBest={overallBest}
             totalTests={totalTests}
+            activityData={activityData}
             onStartTest={handleStartTest}
           />
         ) : !isFinished ? (

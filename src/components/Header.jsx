@@ -13,8 +13,7 @@ export default function Header({
   soundEnabled,
   setSoundEnabled,
   personalBest
-}) {
-  const timerOptions = [15, 30, 60, 120];
+}) {  const timerOptions = [15, 30, 60, 120];
   const activeDiff = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
   const activeLang = LANGUAGES[language] || LANGUAGES.en;
 
@@ -82,6 +81,18 @@ export default function Header({
               <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 16h8" />
             </svg>
             <span>Practice Test</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-tab-btn ${currentView === 'profile' ? 'active' : ''}`}
+            onClick={() => setCurrentView('profile')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>Profile</span>
           </button>
         </nav>
       </div>
