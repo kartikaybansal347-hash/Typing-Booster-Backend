@@ -157,7 +157,7 @@ function HistoryTable({ results }) {
 }
 
 // ── Main ProfilePage ─────────────────────────────────────────────────────
-export default function ProfilePage({ onGoHome }) {
+export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }) {
   const userId = getOrCreateUserId();
   const [profile, setProfile] = useState(null);
   const [stats, setStats] = useState(null);
@@ -225,6 +225,15 @@ export default function ProfilePage({ onGoHome }) {
           Back to Home
         </button>
         <span className="profile-topbar-title">Profile</span>
+        {authUser ? (
+          <button type="button" className="header-logout-btn" onClick={onLogout}>
+            Log out
+          </button>
+        ) : onOpenAuth ? (
+          <button type="button" className="header-auth-btn" onClick={() => onOpenAuth('signup')}>
+            Save Account / Log in
+          </button>
+        ) : null}
       </div>
 
       <div className="profile-layout">
