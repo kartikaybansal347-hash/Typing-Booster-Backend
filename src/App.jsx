@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Header from './components/Header';
 import HomePage from './components/HomePage';
 import ProfilePage from './components/ProfilePage';
+import AuthPage from './components/AuthPage';
 import LiveStats from './components/LiveStats';
 import TypingArea from './components/TypingArea';
 import Controls from './components/Controls';
@@ -20,7 +21,7 @@ import {
   recordDailyActivity,
   getDailyActivity
 } from './utils/wpm';
-import { saveResult } from './utils/api';
+import { saveResult, getAuthUser, fetchCurrentUser, clearAuthSession } from './utils/api';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
 import {
   convertKeystrokesToHindi,
@@ -32,8 +33,34 @@ import {
 import './App.css';
 
 export default function App() {
-  // Navigation View: 'home' or 'test'
+  // Navigation View: 'home' | 'test' | 'profile' | 'auth'
   const [currentView, setCurrentView] = useState('home');
+  const [authMode, setAuthMode] = useState('login');
+  const [authUser, setAuthUser] = useState(() => getAuthUser());
+
+  useEffect(() => {
+    fetchCurrentUser().then((user) => {
+      if (user) setAuthUser(user);
+    });
+  }, []);
+
+  const handleOpenAuth = (mode = 'login') => {
+    setAuthMode(mode);
+    setCurrentView('auth');
+  };
+
+  const handleAuthSuccess = (user) => {
+    setAuthUser(user);
+    setCurrentView('profile');
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setAuthUser(null);
+    if (currentView === 'profile') {
+      setCurrentView('home');
+    }
+  };
 
   // Language Preference: 'en' (English) | 'hi' (Hindi on English Keyboard)
   const [language, setLanguage] = useState(() => {
@@ -708,11 +735,25 @@ export default function App() {
         soundEnabled={soundEnabled}
         setSoundEnabled={setSoundEnabled}
         personalBest={personalBest}
+        authUser={authUser}
+        onOpenAuth={handleOpenAuth}
+        onLogout={handleLogout}
       />
 
       <main className="main-content">
-        {currentView === 'profile' ? (
-          <ProfilePage onGoHome={() => setCurrentView('home')} />
+        {currentView === 'auth' ? (
+          <AuthPage
+            initialMode={authMode}
+            onAuthSuccess={handleAuthSuccess}
+            onGoHome={() => setCurrentView('home')}
+          />
+        ) : currentView === 'profile' ? (
+          <ProfilePage
+            onGoHome={() => setCurrentView('home')}
+            authUser={authUser}
+            onOpenAuth={handleOpenAuth}
+            onLogout={handleLogout}
+          />
         ) : currentView === 'home' ? (
           <HomePage
             language={language}
