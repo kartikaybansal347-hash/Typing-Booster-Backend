@@ -12,7 +12,9 @@ export default function Header({
   setTimerOption,
   soundEnabled,
   setSoundEnabled,
-  personalBest
+  authUser,
+  onOpenAuth,
+  onLogout
 }) {  const timerOptions = [15, 30, 60, 120];
   const activeDiff = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
   const activeLang = LANGUAGES[language] || LANGUAGES.en;
@@ -213,13 +215,39 @@ export default function Header({
       </div>
 
       <div className="header-actions">
-        {personalBest > 0 && (
-          <div className="pb-badge" title={`Personal best for ${activeLang.name} - ${activeDiff.name} (${timerOption}s)`}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-            </svg>
-            <span>PB: {personalBest} WPM</span>
+        {authUser ? (
+          <div className="header-auth-group">
+            <button
+              type="button"
+              className="header-user-pill"
+              onClick={() => setCurrentView('profile')}
+              title="Open Profile"
+            >
+              <span
+                className="header-user-avatar"
+                style={{ backgroundColor: authUser.avatarColor || '#10b981' }}
+              >
+                {(authUser.displayName || 'T').slice(0, 1).toUpperCase()}
+              </span>
+              <span className="header-user-name">{authUser.displayName || 'Typist'}</span>
+            </button>
+            <button
+              type="button"
+              className="header-logout-btn"
+              onClick={onLogout}
+              title="Log out"
+            >
+              Log out
+            </button>
           </div>
+        ) : (
+          <button
+            type="button"
+            className="header-auth-btn"
+            onClick={() => onOpenAuth && onOpenAuth('login')}
+          >
+            Log in / Sign up
+          </button>
         )}
 
         <button
