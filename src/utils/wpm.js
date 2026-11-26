@@ -118,7 +118,8 @@ export function getTotalTestsCompleted() {
   }
 }
 
-export function getOverallBestWpm(language = 'en') {  try {
+export function getOverallBestWpm(language = 'en') {
+  try {
     let maxWpm = 0;
     const durations = [15, 30, 60, 120];
     const difficulties = ['easy', 'medium', 'hard', 'expert'];
@@ -143,16 +144,24 @@ export function getOverallBestWpm(language = 'en') {  try {
 // ─── Daily Activity Tracking ─────────────────────────────────────────────────
 const DAILY_ACTIVITY_KEY = 'typingbooster_daily_activity';
 
+export function toLocalDateKey(date = new Date()) {
+  const d = new Date(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function recordDailyActivity(wpm) {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalDateKey(new Date());
     const data = JSON.parse(localStorage.getItem(DAILY_ACTIVITY_KEY) || '{}');
     if (!data[today]) data[today] = { tests: 0, totalWpm: 0, bestWpm: 0 };
     data[today].tests += 1;
     data[today].totalWpm += wpm;
     if (wpm > data[today].bestWpm) data[today].bestWpm = wpm;
     localStorage.setItem(DAILY_ACTIVITY_KEY, JSON.stringify(data));
-  } catch {}
+  } catch { }
 }
 
 export function getDailyActivity() {
@@ -166,17 +175,18 @@ export function getActivityStreaks(data) {
   today.setHours(0, 0, 0, 0);
   const yearAgo = new Date(today);
   yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+  const yearAgoKey = toLocalDateKey(yearAgo);
 
   let totalThisYear = 0;
   Object.entries(data).forEach(([date, d]) => {
-    if (new Date(date) >= yearAgo) totalThisYear += d.tests;
+    if (date >= yearAgoKey) totalThisYear += d.tests;
   });
 
   let currentStreak = 0, longestStreak = 0, run = 0;
   for (let i = 0; i < 366; i++) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    const key = toLocalDateKey(d);
     if (data[key]?.tests > 0) {
       run++;
       if (i === 0 || currentStreak > 0) currentStreak = run;

@@ -135,8 +135,10 @@ const BADGE_DEFS = [
 
 async function awardBadges(userId, latestWpm, accuracy) {
   try {
-    const user = await User.findOne({ userId });
-    if (!user) return;
+    let user = await User.findOne({ userId });
+    if (!user) {
+      user = await User.create({ userId });
+    }
     const total = await TestResult.countDocuments({ userId });
     const best = (await TestResult.findOne({ userId }).sort({ wpm: -1 }).lean())?.wpm || latestWpm;
     const existing = new Set(user.badges.map(b => b.id));

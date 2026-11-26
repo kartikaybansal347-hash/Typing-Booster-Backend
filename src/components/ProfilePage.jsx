@@ -381,23 +381,14 @@ export default function ProfilePage({ onGoHome }) {
           {activeTab === 'overview' && (
             <>
               {/* Heatmap section */}
-              <div className="profile-heatmap-card">
-                <div className="heatmap-card-header">
-                  <span>
-                    <strong>{stats?.totalThisYear || 0}</strong> tests in the past one year
-                  </span>
-                  <span className="heatmap-meta">
-                    Total active days: <strong>{totalActive}</strong> &nbsp;·&nbsp;
-                    All-time max streak: <strong>{stats?.longestStreak || 0}</strong>
-                  </span>
-                </div>
+              <div className="profile-heatmap-card profile-heatmap-card--lc">
                 <ActivityHeatmap activityData={stats?.dailyActivity || {}} />
               </div>
 
               {/* Quick recent results */}
               <div className="profile-recent-card">
                 <h3 className="recent-title">Recent Tests</h3>
-                <HistoryTable results={results.slice(0, 10)} />
+                <HistoryTable results={results.slice(0, 3)} />
               </div>
             </>
           )}

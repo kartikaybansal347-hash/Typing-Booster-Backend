@@ -569,6 +569,28 @@
   transform: translateY(-2px);
 }
 
+.home-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: transparent;
+  color: var(--accent-primary);
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 0.85rem 1.4rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--accent-primary);
+  transition: all var(--transition-normal);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.home-profile-btn:hover {
+  background: rgba(var(--accent-rgb), 0.1);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.2);
+}
+
 .hero-keyboard-hint {
   font-size: 0.82rem;
   color: var(--text-dim);
@@ -2517,6 +2539,7 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  min-width: 0;
 }
 
 /* Top 3-col row */
@@ -2733,6 +2756,56 @@
   padding: 1.5rem;
 }
 
+/* LeetCode-style heatmap header inside ActivityHeatmap */
+.heatmap-lc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.heatmap-lc-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.heatmap-lc-count {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary, #e5e7eb);
+}
+
+.heatmap-lc-label {
+  color: var(--text-secondary, #9ca3af);
+  font-size: 0.88rem;
+}
+
+.heatmap-lc-info-icon {
+  color: var(--text-muted, #6b7280);
+  flex-shrink: 0;
+}
+
+.heatmap-lc-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--text-muted, #6b7280);
+}
+
+.heatmap-lc-meta strong {
+  color: var(--text-secondary, #9ca3af);
+}
+
+.heatmap-lc-sep {
+  opacity: 0.5;
+}
+
 .heatmap-card-header {
   display: flex;
   align-items: flex-start;
@@ -2760,6 +2833,177 @@
   border-radius: 0;
   padding: 0;
   box-shadow: none;
+}
+
+/* ── Activity Heatmap Grid & Cells ───────────────────────────────────── */
+.heatmap-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.heatmap-container {
+  user-select: none;
+}
+
+.heatmap-month-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.heatmap-day-label {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.heatmap-cell {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  transition: transform 0.12s ease, outline 0.12s ease;
+  cursor: pointer;
+}
+
+.heatmap-cell:hover:not(.cell-future) {
+  transform: scale(1.2);
+  outline: 1.5px solid rgba(255, 255, 255, 0.45);
+  z-index: 2;
+}
+
+.heatmap-cell.cell-0 {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.heatmap-cell.cell-1 {
+  background: #0e4429;
+}
+
+.heatmap-cell.cell-2 {
+  background: #006d32;
+}
+
+.heatmap-cell.cell-3 {
+  background: #26a641;
+}
+
+.heatmap-cell.cell-4 {
+  background: #39d353;
+}
+
+.heatmap-cell.cell-future {
+  background: transparent;
+  cursor: default;
+}
+
+.heatmap-tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: #111317;
+  border: 1px solid var(--border-highlight);
+  color: var(--text-primary);
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 30;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.heatmap-tooltip .tt-date {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.heatmap-tooltip .tt-sep {
+  color: var(--text-muted);
+}
+
+.heatmap-tooltip .tt-tests {
+  color: #39d353;
+  font-weight: 600;
+}
+
+.heatmap-tooltip .tt-wpm {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.heatmap-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  margin-top: 0.65rem;
+}
+
+.heatmap-legend-row .legend-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin: 0 0.2rem;
+}
+
+.heatmap-legend-row .legend-cell {
+  width: 11px;
+  height: 11px;
+  cursor: default;
+}
+
+.heatmap-legend-row .legend-cell:hover {
+  transform: none;
+  outline: none;
+}
+
+.heatmap-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.streak-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.65rem 0.9rem;
+}
+
+.streak-icon {
+  font-size: 1.2rem;
+}
+
+.streak-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.streak-num {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.streak-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
 }
 
 /* ── Recent tests card ───────────────────────────────────────────────── */

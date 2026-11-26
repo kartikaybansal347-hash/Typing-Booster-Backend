@@ -730,6 +730,7 @@ export default function App() {
             totalTests={totalTests}
             activityData={activityData}
             onStartTest={handleStartTest}
+            onGoProfile={() => setCurrentView('profile')}
           />
         ) : !isFinished ? (
           <>

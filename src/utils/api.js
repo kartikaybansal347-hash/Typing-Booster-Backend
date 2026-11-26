@@ -38,20 +38,28 @@ export async function updateProfile(userId, data) {
   });
 }
 
+let pendingSavePromise = null;
+
 // ── Results ───────────────────────────────────────────────────────────────
 export async function saveResult(data) {
   const userId = getOrCreateUserId();
-  return apiFetch('/results', {
+  const promise = apiFetch('/results', {
     method: 'POST',
     body: JSON.stringify({ userId, ...data }),
+  }).finally(() => {
+    if (pendingSavePromise === promise) pendingSavePromise = null;
   });
+  pendingSavePromise = promise;
+  return promise;
 }
 
 export async function fetchResults(userId, limit = 50) {
+  if (pendingSavePromise) await pendingSavePromise;
   return apiFetch(`/results/${userId}?limit=${limit}`);
 }
 
 export async function fetchStats(userId) {
+  if (pendingSavePromise) await pendingSavePromise;
   return apiFetch(`/results/${userId}/stats`);
 }
 
