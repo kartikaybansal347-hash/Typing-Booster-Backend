@@ -10,6 +10,8 @@ const badgeSchema = new mongoose.Schema({
 
 const userSchema = new mongoose.Schema({
   userId: { type: String, required: true, unique: true },   // stored in localStorage
+  email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
+  passwordHash: { type: String, select: false },
   displayName: { type: String, default: 'Typist' },
   username: { type: String, default: '' },
   avatarColor: { type: String, default: '#10b981' },

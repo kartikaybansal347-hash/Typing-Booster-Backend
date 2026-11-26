@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import cors from 'cors';
 import profileRouter from './routes/profile.js';
 import resultsRouter from './routes/results.js';
+import authRouter from './routes/auth.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -14,6 +15,7 @@ app.use(cors({ origin: /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ }));
 app.use(express.json());
 
 // ── Routes ─────────────────────────────────────────────────────────────────
+app.use('/api/auth', authRouter);
 app.use('/api/profile', profileRouter);
 app.use('/api/results', resultsRouter);
 
