@@ -5,6 +5,8 @@ import {
   updateProfile,
   fetchResults,
   fetchStats,
+  fetchNetwork,
+  toggleFollow,
   getOrCreateUserId,
 } from '../utils/api';
 
@@ -114,6 +116,118 @@ function EditModal({ profile, onSave, onClose }) {
   );
 }
 
+// ── Network Modal (Following / Followers / Discover) ───────────────────────
+function NetworkModal({ userId, initialTab = 'following', onClose, onCountsChange }) {
+  const [tab, setTab] = useState(initialTab);
+  const [network, setNetwork] = useState({ following: [], followers: [], suggestions: [], followingIds: [] });
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const data = await fetchNetwork(userId);
+    if (data) setNetwork(data);
+    setLoading(false);
+  }, [userId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleToggle = async (targetUserId) => {
+    setBusyId(targetUserId);
+    const res = await toggleFollow(userId, targetUserId);
+    if (res) {
+      await load();
+      if (onCountsChange) onCountsChange(res.following, res.followingIds);
+    }
+    setBusyId(null);
+  };
+
+  const followingSet = new Set(network.followingIds || []);
+  const list = tab === 'following'
+    ? network.following
+    : tab === 'followers'
+      ? network.followers
+      : network.suggestions;
+
+  return (
+    <div className="edit-modal-overlay" onClick={onClose}>
+      <div className="edit-modal network-modal" onClick={e => e.stopPropagation()}>
+        <div className="network-modal-header">
+          <h3 className="edit-modal-title" style={{ margin: 0 }}>Community</h3>
+          <button type="button" className="network-close-btn" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+
+        <div className="network-tabs">
+          <button
+            type="button"
+            className={`network-tab ${tab === 'following' ? 'active' : ''}`}
+            onClick={() => setTab('following')}
+          >
+            Following ({network.following?.length || 0})
+          </button>
+          <button
+            type="button"
+            className={`network-tab ${tab === 'followers' ? 'active' : ''}`}
+            onClick={() => setTab('followers')}
+          >
+            Followers ({network.followers?.length || 0})
+          </button>
+          <button
+            type="button"
+            className={`network-tab ${tab === 'discover' ? 'active' : ''}`}
+            onClick={() => setTab('discover')}
+          >
+            Discover
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="network-empty">Loading…</div>
+        ) : !list?.length ? (
+          <div className="network-empty">
+            {tab === 'following'
+              ? 'Not following anyone yet. Check Discover to follow other typists!'
+              : tab === 'followers'
+                ? 'No followers yet.'
+                : 'No other typists found yet.'}
+          </div>
+        ) : (
+          <div className="network-list">
+            {list.map(u => {
+              const isFollowing = followingSet.has(u.userId);
+              const init = (u.displayName || 'T').slice(0, 2).toUpperCase();
+              return (
+                <div key={u.userId} className="network-row">
+                  <div
+                    className="network-avatar"
+                    style={{ background: u.avatarColor || '#10b981' }}
+                  >
+                    {init}
+                  </div>
+                  <div className="network-user-info">
+                    <span className="network-user-name">{u.displayName || 'Typist'}</span>
+                    <span className="network-user-sub">
+                      {u.username ? `@${u.username}` : 'Typist'} · {u.followers || 0} followers
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn-follow ${isFollowing ? 'following' : ''}`}
+                    disabled={busyId === u.userId}
+                    onClick={() => handleToggle(u.userId)}
+                  >
+                    {busyId === u.userId ? '…' : isFollowing ? 'Following' : 'Follow'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── History Table ────────────────────────────────────────────────────────
 function HistoryTable({ results }) {
   if (!results?.length) return (
@@ -165,6 +279,7 @@ export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [networkTab, setNetworkTab] = useState(null); // null | 'following' | 'followers' | 'discover'
   const [activeTab, setActiveTab] = useState('overview');
 
   const loadAll = useCallback(async () => {
@@ -253,9 +368,23 @@ export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }
             <p className="profile-rank-label">Rank <strong className="profile-rank-num">{typeof rank === 'number' ? rank.toLocaleString() : rank}</strong></p>
 
             <div className="profile-social">
-              <span><strong>{profile?.following || 0}</strong> Following</span>
+              <button
+                type="button"
+                className="social-stat-btn"
+                onClick={() => setNetworkTab('following')}
+                title="View Following & Discover typists"
+              >
+                <strong>{profile?.followingIds?.length ?? profile?.following ?? 0}</strong> Following
+              </button>
               <span className="social-sep" />
-              <span><strong>{profile?.followers || 0}</strong> Followers</span>
+              <button
+                type="button"
+                className="social-stat-btn"
+                onClick={() => setNetworkTab('followers')}
+                title="View Followers"
+              >
+                <strong>{profile?.followerIds?.length ?? profile?.followers ?? 0}</strong> Followers
+              </button>
             </div>
 
             <button className="btn-edit-profile" onClick={() => setEditOpen(true)}>
@@ -418,6 +547,17 @@ export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }
           profile={profile}
           onSave={handleSaveProfile}
           onClose={() => setEditOpen(false)}
+        />
+      )}
+
+      {networkTab && (
+        <NetworkModal
+          userId={userId}
+          initialTab={networkTab}
+          onClose={() => setNetworkTab(null)}
+          onCountsChange={(following, followingIds) =>
+            setProfile(p => p ? { ...p, following, followingIds } : p)
+          }
         />
       )}
     </div>
