@@ -38,6 +38,17 @@ export async function updateProfile(userId, data) {
   });
 }
 
+export async function fetchNetwork(userId) {
+  return apiFetch(`/profile/${userId}/network`);
+}
+
+export async function toggleFollow(userId, targetUserId) {
+  return apiFetch(`/profile/${userId}/follow`, {
+    method: 'POST',
+    body: JSON.stringify({ targetUserId }),
+  });
+}
+
 let pendingSavePromise = null;
 
 // ── Results ───────────────────────────────────────────────────────────────
