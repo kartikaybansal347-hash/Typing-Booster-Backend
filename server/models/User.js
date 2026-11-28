@@ -17,6 +17,8 @@ const userSchema = new mongoose.Schema({
   avatarColor: { type: String, default: '#10b981' },
   following: { type: Number, default: 0 },
   followers: { type: Number, default: 0 },
+  followingIds: { type: [String], default: [] },
+  followerIds: { type: [String], default: [] },
   badges: [badgeSchema],
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
