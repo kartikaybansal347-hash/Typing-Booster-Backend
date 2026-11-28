@@ -19,7 +19,8 @@ import {
   getOverallBestWpm,
   getTotalTestsCompleted,
   recordDailyActivity,
-  getDailyActivity
+  getDailyActivity,
+  toLocalDateKey
 } from './utils/wpm';
 import { saveResult, getAuthUser, fetchCurrentUser, clearAuthSession } from './utils/api';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
@@ -159,6 +160,7 @@ export default function App() {
   const timerIntervalRef = useRef(null);
   const startTimeRef = useRef(null);
   const finishTestRef = useRef(null);
+  const hasFinishedRef = useRef(false);
 
   // Persist preferences
   useEffect(() => {
@@ -253,6 +255,8 @@ export default function App() {
    * Complete test and calculate final statistics
    */
   const finishTest = useCallback(() => {
+    if (hasFinishedRef.current) return;
+    hasFinishedRef.current = true;
     clearCurrentTimer();
     setIsTesting(false);
     setIsFinished(true);
@@ -292,7 +296,7 @@ export default function App() {
     recordDailyActivity(netWpm);
     setActivityData(getDailyActivity());
     // Save to MongoDB backend (fire-and-forget)
-    saveResult({ wpm: netWpm, grossWpm, accuracy, errorCount: totalMistakesRef.current, consistency, duration: currentDuration, difficulty: currentDiff, language: currentLang });
+    saveResult({ wpm: netWpm, grossWpm, accuracy, errorCount: totalMistakesRef.current, consistency, duration: currentDuration, difficulty: currentDiff, language: currentLang, localDate: toLocalDateKey(new Date()) });
     setPbInfo(pbResult);
     setPersonalBest(pbResult.newBest);
     setOverallBest(getOverallBestWpm(currentLang));
@@ -324,6 +328,7 @@ export default function App() {
    */
   const restartTest = useCallback((newParagraph = false, customDiff = null, customLang = null) => {
     clearCurrentTimer();
+    hasFinishedRef.current = false;
     setIsTesting(false);
     setIsFinished(false);
     const currentOpt = timerOptionRef.current;
@@ -378,6 +383,7 @@ export default function App() {
     if (newTime === timerOption) return;
     setTimerOption(newTime);
     clearCurrentTimer();
+    hasFinishedRef.current = false;
     setIsTesting(false);
     setIsFinished(false);
     setTimeLeft(newTime);
@@ -422,34 +428,35 @@ export default function App() {
    */
   const startTimer = useCallback(() => {
     clearCurrentTimer();
+    hasFinishedRef.current = false;
     setIsTesting(true);
     startTimeRef.current = Date.now();
     wpmTimelineRef.current = [];
 
     const interval = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) {
-          if (finishTestRef.current) {
-            finishTestRef.current();
-          }
-          return 0;
+      const elapsed = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+      const remaining = Math.max(0, timerOptionRef.current - elapsed);
+
+      if (remaining <= 0) {
+        setTimeLeft(0);
+        if (finishTestRef.current) {
+          finishTestRef.current();
         }
+        return;
+      }
 
-        const elapsed = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
-        const chars = computeCharacterMetrics();
-        const currentWpm = calculateNetWPM(chars.correct, elapsed);
+      const chars = computeCharacterMetrics();
+      const currentWpm = calculateNetWPM(chars.correct, elapsed);
 
-        const point = {
-          second: elapsed,
-          wpm: currentWpm,
-          errors: totalMistakesRef.current
-        };
+      const point = {
+        second: elapsed,
+        wpm: currentWpm,
+        errors: totalMistakesRef.current
+      };
 
-        wpmTimelineRef.current = [...wpmTimelineRef.current, point];
-        setWpmTimeline(wpmTimelineRef.current);
-
-        return prev - 1;
-      });
+      wpmTimelineRef.current = [...wpmTimelineRef.current, point];
+      setWpmTimeline(wpmTimelineRef.current);
+      setTimeLeft(remaining);
     }, 1000);
 
     timerIntervalRef.current = interval;
