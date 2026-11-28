@@ -1,22 +1,24 @@
 import express from 'express';
 import crypto from 'crypto';
+import { promisify } from 'node:util';
 import User from '../models/User.js';
 
 const router = express.Router();
+const scryptAsync = promisify(crypto.scrypt);
 
 const TOKEN_SECRET = process.env.JWT_SECRET || 'typingbooster_dev_secret_change_me';
 
-// ── Password hashing (scrypt) ──────────────────────────────────────────────
-function hashPassword(password) {
+// ── Password hashing (async scrypt) ────────────────────────────────────────
+async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
+  const derived = await scryptAsync(password, salt, 64);
+  return `${salt}:${derived.toString('hex')}`;
 }
 
-function verifyPassword(password, stored) {
+async function verifyPassword(password, stored) {
   if (!stored || !stored.includes(':')) return false;
   const [salt, hash] = stored.split(':');
-  const derived = crypto.scryptSync(password, salt, 64);
+  const derived = await scryptAsync(password, salt, 64);
   const hashBuf = Buffer.from(hash, 'hex');
   if (derived.length !== hashBuf.length) return false;
   return crypto.timingSafeEqual(derived, hashBuf);
@@ -69,7 +71,7 @@ router.post('/signup', async (req, res) => {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
 
-    const passwordHash = hashPassword(password);
+    const passwordHash = await hashPassword(password);
     let user = null;
 
     // Upgrade guest profile if it exists and has no email yet
@@ -113,7 +115,7 @@ router.post('/login', async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
     const user = await User.findOne({ email: cleanEmail }).select('+passwordHash');
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 

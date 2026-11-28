@@ -43,45 +43,78 @@ router.get('/:userId', async (req, res) => {
 router.get('/:userId/stats', async (req, res) => {
   try {
     const { userId } = req.params;
-    const results = await TestResult.find({ userId }).lean();
+    const [agg] = await TestResult.aggregate([
+      { $match: { userId } },
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                avgWpm: { $avg: '$wpm' },
+                bestWpm: { $max: '$wpm' },
+                bestAcc: { $max: '$accuracy' },
+              },
+            },
+          ],
+          byDiff: [
+            { $group: { _id: '$difficulty', count: { $sum: 1 } } },
+          ],
+          daily: [
+            {
+              $group: {
+                _id: {
+                  $ifNull: [
+                    '$localDate',
+                    { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+                  ],
+                },
+                tests: { $sum: 1 },
+                totalWpm: { $sum: '$wpm' },
+                bestWpm: { $max: '$wpm' },
+              },
+            },
+          ],
+        },
+      },
+    ]);
 
-    if (!results.length) return res.json(emptyStats());
+    const summary = agg?.summary?.[0];
+    if (!summary) return res.json(emptyStats());
 
     const byDiff = { easy: 0, medium: 0, hard: 0, expert: 0 };
-    let totalWpm = 0, bestWpm = 0, bestAcc = 0;
+    for (const d of agg.byDiff) {
+      if (d._id && d._id in byDiff) byDiff[d._id] = d.count;
+    }
 
-    results.forEach(r => {
-      byDiff[r.difficulty] = (byDiff[r.difficulty] || 0) + 1;
-      totalWpm += r.wpm;
-      if (r.wpm > bestWpm) bestWpm = r.wpm;
-      if (r.accuracy > bestAcc) bestAcc = r.accuracy;
-    });
-
-    // Daily activity map
     const dailyActivity = {};
-    results.forEach(r => {
-      const day = new Date(r.createdAt).toISOString().slice(0, 10);
-      if (!dailyActivity[day]) dailyActivity[day] = { tests: 0, totalWpm: 0, bestWpm: 0 };
-      dailyActivity[day].tests++;
-      dailyActivity[day].totalWpm += r.wpm;
-      if (r.wpm > dailyActivity[day].bestWpm) dailyActivity[day].bestWpm = r.wpm;
-    });
+    for (const day of agg.daily) {
+      if (day._id) {
+        dailyActivity[day._id] = {
+          tests: day.tests,
+          totalWpm: day.totalWpm,
+          bestWpm: day.bestWpm,
+        };
+      }
+    }
 
     // Streak calculation
     const { currentStreak, longestStreak, totalThisYear } = calcStreaks(dailyActivity);
 
     res.json({
-      total: results.length,
+      total: summary.total,
       byDiff,
-      avgWpm: Math.round(totalWpm / results.length),
-      bestWpm,
-      bestAcc,
+      avgWpm: Math.round(summary.avgWpm || 0),
+      bestWpm: summary.bestWpm || 0,
+      bestAcc: summary.bestAcc || 0,
       dailyActivity,
       currentStreak,
       longestStreak,
       totalThisYear,
     });
   } catch (err) {
+    console.error('GET /results/stats error:', err);
     res.status(500).json({ error: 'Server error' });
   }
 });
