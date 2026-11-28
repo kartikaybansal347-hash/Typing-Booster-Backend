@@ -22,7 +22,7 @@ import {
   getDailyActivity,
   toLocalDateKey
 } from './utils/wpm';
-import { saveResult, getAuthUser, fetchCurrentUser, clearAuthSession } from './utils/api';
+import { saveResult, getAuthUser, fetchCurrentUser, clearAuthSession, fetchStats, getOrCreateUserId } from './utils/api';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
 import {
   convertKeystrokesToHindi,
@@ -39,11 +39,28 @@ export default function App() {
   const [authMode, setAuthMode] = useState('login');
   const [authUser, setAuthUser] = useState(() => getAuthUser());
 
-  useEffect(() => {
-    fetchCurrentUser().then((user) => {
-      if (user) setAuthUser(user);
+  const syncStatsFromBackend = useCallback((uid) => {
+    const targetId = uid || getOrCreateUserId();
+    fetchStats(targetId).then((st) => {
+      if (st && typeof st.total === 'number') {
+        setTotalTests(st.total);
+        if (typeof st.bestWpm === 'number') {
+          setOverallBest(st.bestWpm);
+        }
+      }
     });
   }, []);
+
+  useEffect(() => {
+    fetchCurrentUser().then((user) => {
+      if (user) {
+        setAuthUser(user);
+        syncStatsFromBackend(user.userId);
+      } else {
+        syncStatsFromBackend(getOrCreateUserId());
+      }
+    });
+  }, [syncStatsFromBackend]);
 
   const handleOpenAuth = (mode = 'login') => {
     setAuthMode(mode);
@@ -52,12 +69,16 @@ export default function App() {
 
   const handleAuthSuccess = (user) => {
     setAuthUser(user);
+    syncStatsFromBackend(user.userId);
     setCurrentView('profile');
   };
 
   const handleLogout = () => {
     clearAuthSession();
+    localStorage.removeItem('typeflow_total_tests');
     setAuthUser(null);
+    setTotalTests(0);
+    setOverallBest(0);
     if (currentView === 'profile') {
       setCurrentView('home');
     }
@@ -295,12 +316,15 @@ export default function App() {
     const pbResult = savePersonalBest(currentDuration, netWpm, currentDiff, currentLang);
     recordDailyActivity(netWpm);
     setActivityData(getDailyActivity());
-    // Save to MongoDB backend (fire-and-forget)
-    saveResult({ wpm: netWpm, grossWpm, accuracy, errorCount: totalMistakesRef.current, consistency, duration: currentDuration, difficulty: currentDiff, language: currentLang, localDate: toLocalDateKey(new Date()) });
+    // Save to MongoDB backend and sync authoritative test count
+    saveResult({ wpm: netWpm, grossWpm, accuracy, errorCount: totalMistakesRef.current, consistency, duration: currentDuration, difficulty: currentDiff, language: currentLang, localDate: toLocalDateKey(new Date()) })
+      .then((saved) => {
+        if (saved) syncStatsFromBackend(getOrCreateUserId());
+      });
     setPbInfo(pbResult);
     setPersonalBest(pbResult.newBest);
-    setOverallBest(getOverallBestWpm(currentLang));
-    setTotalTests(getTotalTestsCompleted());
+    setOverallBest(prev => Math.max(prev, getOverallBestWpm(currentLang), netWpm));
+    setTotalTests(prev => prev + 1);
 
     setFinalStats({
       netWpm,
