@@ -35,7 +35,7 @@ export default function ResultsModal({
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   // Generate SVG path for WPM timeline chart
@@ -212,7 +212,7 @@ export default function ResultsModal({
             onClick={onRestart}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
             </svg>
             <span>Retry Text</span>
           </button>
@@ -242,7 +242,7 @@ export default function ResultsModal({
             {copied ? (
               <>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2.5">
-                  <polyline points="20 6 9 17 4 12"/>
+                  <polyline points="20 6 9 17 4 12" />
                 </svg>
                 <span style={{ color: '#4ade80' }}>Copied!</span>
               </>
