@@ -118,6 +118,21 @@ export function getTotalTestsCompleted() {
   }
 }
 
+export function clearUserLocalStats() {
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(PB_STORAGE_PREFIX)) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+    localStorage.removeItem(TESTS_COUNT_KEY);
+    localStorage.removeItem('typingbooster_daily_activity');
+  } catch {}
+}
+
 export function getOverallBestWpm(language = 'en') {
   try {
     let maxWpm = 0;
