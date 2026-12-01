@@ -31,7 +31,7 @@
   --shadow-elevation: 0 16px 40px -8px rgba(0, 0, 0, 0.55);
   --shadow-yellow: 0 0 24px rgba(226, 183, 20, 0.35);
   --glow-bg-mesh: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(226, 183, 20, 0.14), transparent 70%),
-                  radial-gradient(circle 600px at 100% 100%, rgba(245, 158, 11, 0.06), transparent);
+    radial-gradient(circle 600px at 100% 100%, rgba(245, 158, 11, 0.06), transparent);
 
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Nirmala UI', 'Mangal', 'Noto Sans Devanagari', Consolas, Menlo, monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Nirmala UI', 'Mangal', Roboto, sans-serif;
@@ -45,7 +45,8 @@
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   width: 100%;
   min-height: 100%;
   background-color: var(--bg-primary);
@@ -73,13 +74,16 @@ html, body {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--bg-primary);
 }
+
 ::-webkit-scrollbar-thumb {
   background: var(--border-subtle);
   border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--border-highlight);
 }
