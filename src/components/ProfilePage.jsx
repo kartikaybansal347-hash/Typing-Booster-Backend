@@ -11,10 +11,22 @@ import {
 } from '../utils/api';
 
 // ── Badge display catalogue ──────────────────────────────────────────────
-const BADGE_ICONS = {
-  first_test: '🎯', speed_30: '⚡', speed_60: '🚀', speed_100: '💎',
-  speed_150: '🔥', tests_10: '🌱', tests_50: '⭐', tests_100: '🏆',
-};
+const BADGE_CATALOG = [
+  { id: 'first_test', name: 'First Step', description: 'Complete your first typing test', icon: '🎯' },
+  { id: 'wpm_40', name: '40 WPM', description: 'Reach 40 WPM in any test', icon: '⚡' },
+  { id: 'wpm_50', name: '50 WPM', description: 'Reach 50 WPM in any test', icon: '🔥' },
+  { id: 'wpm_60', name: '60 WPM', description: 'Reach 60 WPM in any test', icon: '🚀' },
+  { id: 'wpm_80', name: '80 WPM', description: 'Reach 80 WPM in any test', icon: '💨' },
+  { id: 'wpm_100', name: '100 WPM', description: 'Reach 100 WPM in any test', icon: '💎' },
+  { id: 'typing_master', name: 'Typing Master', description: 'Reach 120+ WPM with 95%+ accuracy', icon: '👑' },
+  { id: 'acc_98', name: '98% Accuracy', description: 'Finish a test with 98%+ accuracy', icon: '🏹' },
+  { id: 'acc_100', name: '100% Accuracy', description: 'Finish a test with 100% accuracy', icon: '💯' },
+  { id: 'expert_master', name: 'Expert Master', description: 'Complete an Expert difficulty test', icon: '🛡️' },
+  { id: 'hindi_master', name: 'Hindi Master', description: 'Complete a typing test in Hindi', icon: '🇮🇳' },
+  { id: 'tests_50', name: '50 Tests Master', description: 'Complete 50 typing tests', icon: '🏆' },
+];
+
+const BADGE_ICONS = Object.fromEntries(BADGE_CATALOG.map(b => [b.id, b.icon]));
 
 // ── Circular WPM progress ring ───────────────────────────────────────────
 function WpmRing({ value, max = 200, label = 'Best WPM', size = 140 }) {
@@ -96,7 +108,7 @@ function EditModal({ profile, onSave, onClose }) {
           <label>
             Avatar Color
             <div className="color-row">
-              {['#10b981','#6366f1','#f59e0b','#ef4444','#3b82f6','#ec4899','#8b5cf6','#14b8a6'].map(c => (
+              {['#10b981', '#6366f1', '#f59e0b', '#ef4444', '#3b82f6', '#ec4899', '#8b5cf6', '#14b8a6'].map(c => (
                 <button
                   key={c} type="button"
                   className={`color-swatch-btn ${color === c ? 'active' : ''}`}
@@ -261,7 +273,7 @@ function HistoryTable({ results }) {
                 <span className={`diff-pill diff-pill-${r.difficulty}`}>{r.difficulty}</span>
               </td>
               <td>{r.language === 'hi' ? '🇮🇳 Hindi' : '🇬🇧 English'}</td>
-              <td className="hist-date">{new Date(r.createdAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}</td>
+              <td className="hist-date">{new Date(r.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
             </tr>
           ))}
         </tbody>
@@ -475,9 +487,9 @@ export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }
 
             {/* Difficulty breakdown */}
             <div className="profile-diff-card">
-              <DiffBar label="Easy"   count={stats?.byDiff?.easy   || 0} color="#22c55e" />
+              <DiffBar label="Easy" count={stats?.byDiff?.easy || 0} color="#22c55e" />
               <DiffBar label="Medium" count={stats?.byDiff?.medium || 0} color="#eab308" />
-              <DiffBar label="Hard"   count={stats?.byDiff?.hard   || 0} color="#f97316" />
+              <DiffBar label="Hard" count={stats?.byDiff?.hard || 0} color="#f97316" />
               <DiffBar label="Expert" count={stats?.byDiff?.expert || 0} color="#ef4444" />
             </div>
 
@@ -505,13 +517,16 @@ export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }
 
           {/* Tabs */}
           <div className="profile-tabs">
-            {['overview', 'history'].map(tab => (
+            {['overview', 'history', 'badges'].map(tab => (
               <button
                 key={tab}
                 className={`profile-tab ${activeTab === tab ? 'active' : ''}`}
                 onClick={() => setActiveTab(tab)}
               >
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                {tab === 'badges' && (
+                  <span className="tab-badge-pill">{profile?.badges?.length || 0}/{BADGE_CATALOG.length}</span>
+                )}
               </button>
             ))}
           </div>
@@ -537,6 +552,45 @@ export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }
                 <h3>All Results <span className="hist-count">({results.length})</span></h3>
               </div>
               <HistoryTable results={results} />
+            </div>
+          )}
+
+          {activeTab === 'badges' && (
+            <div className="profile-history-card">
+              <div className="history-card-header">
+                <h3>
+                  Achievements{' '}
+                  <span className="hist-count">
+                    ({profile?.badges?.length || 0} of {BADGE_CATALOG.length} unlocked)
+                  </span>
+                </h3>
+              </div>
+              <div className="badges-grid">
+                {BADGE_CATALOG.map(def => {
+                  const earned = (profile?.badges || []).find(b => b.id === def.id);
+                  return (
+                    <div key={def.id} className={`badge-tile ${earned ? 'earned' : 'locked'}`}>
+                      <div className="badge-tile-icon">{def.icon}</div>
+                      <div className="badge-tile-body">
+                        <div className="badge-tile-title">
+                          <span>{def.name}</span>
+                          {earned ? (
+                            <span className="badge-status-earned">Unlocked</span>
+                          ) : (
+                            <span className="badge-status-locked">Locked</span>
+                          )}
+                        </div>
+                        <p className="badge-tile-desc">{def.description}</p>
+                        {earned?.earnedAt && (
+                          <span className="badge-tile-date">
+                            Earned {new Date(earned.earnedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
