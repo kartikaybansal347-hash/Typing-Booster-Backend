@@ -20,7 +20,8 @@ import {
   getTotalTestsCompleted,
   recordDailyActivity,
   getDailyActivity,
-  toLocalDateKey
+  toLocalDateKey,
+  clearUserLocalStats
 } from './utils/wpm';
 import { saveResult, getAuthUser, fetchCurrentUser, clearAuthSession, fetchStats, getOrCreateUserId } from './utils/api';
 import { playKeyClick, playErrorClick, playFinishFanfare } from './utils/sound';
@@ -39,14 +40,20 @@ export default function App() {
   const [authMode, setAuthMode] = useState('login');
   const [authUser, setAuthUser] = useState(() => getAuthUser());
 
+  const [bestByMode, setBestByMode] = useState({});
+  const [backendSynced, setBackendSynced] = useState(false);
+
   const syncStatsFromBackend = useCallback((uid) => {
     const targetId = uid || getOrCreateUserId();
     fetchStats(targetId).then((st) => {
       if (st && typeof st.total === 'number') {
+        const modeMap = st.bestByMode || {};
+        setBackendSynced(true);
+        setBestByMode(modeMap);
         setTotalTests(st.total);
-        if (typeof st.bestWpm === 'number') {
-          setOverallBest(st.bestWpm);
-        }
+        setOverallBest(typeof st.bestWpm === 'number' ? st.bestWpm : 0);
+        setActivityData(st.dailyActivity || {});
+        setPersonalBest(modeMap[`${languageRef.current}_${difficultyRef.current}_${timerOptionRef.current}`] || 0);
       }
     });
   }, []);
@@ -68,6 +75,12 @@ export default function App() {
   };
 
   const handleAuthSuccess = (user) => {
+    clearUserLocalStats();
+    setBestByMode({});
+    setPersonalBest(0);
+    setOverallBest(0);
+    setTotalTests(0);
+    setActivityData({});
     setAuthUser(user);
     syncStatsFromBackend(user.userId);
     setCurrentView('profile');
@@ -75,10 +88,13 @@ export default function App() {
 
   const handleLogout = () => {
     clearAuthSession();
-    localStorage.removeItem('typeflow_total_tests');
+    clearUserLocalStats();
     setAuthUser(null);
-    setTotalTests(0);
+    setBestByMode({});
+    setPersonalBest(0);
     setOverallBest(0);
+    setTotalTests(0);
+    setActivityData({});
     if (currentView === 'profile') {
       setCurrentView('home');
     }
@@ -134,6 +150,7 @@ export default function App() {
   // Results & Personal Bests
   const [finalStats, setFinalStats] = useState(null);
   const [pbInfo, setPbInfo] = useState(null);
+  const [newBadges, setNewBadges] = useState([]);
   const [personalBest, setPersonalBest] = useState(() =>
     getPersonalBest(timerOption, difficulty, language)
   );
@@ -188,9 +205,13 @@ export default function App() {
     localStorage.setItem('typingbooster_language', language);
     localStorage.setItem('typingbooster_difficulty', difficulty);
     localStorage.setItem('typeflow_preferred_timer', timerOption.toString());
-    setPersonalBest(getPersonalBest(timerOption, difficulty, language));
-    setOverallBest(getOverallBestWpm(language));
-  }, [language, difficulty, timerOption]);
+    if (backendSynced) {
+      setPersonalBest(bestByMode[`${language}_${difficulty}_${timerOption}`] || 0);
+    } else {
+      setPersonalBest(getPersonalBest(timerOption, difficulty, language));
+      setOverallBest(getOverallBestWpm(language));
+    }
+  }, [language, difficulty, timerOption, backendSynced, bestByMode]);
 
   useEffect(() => {
     localStorage.setItem('typeflow_sound', soundEnabled.toString());
@@ -319,11 +340,14 @@ export default function App() {
     // Save to MongoDB backend and sync authoritative test count
     saveResult({ wpm: netWpm, grossWpm, accuracy, errorCount: totalMistakesRef.current, consistency, duration: currentDuration, difficulty: currentDiff, language: currentLang, localDate: toLocalDateKey(new Date()) })
       .then((saved) => {
+        if (saved?.newBadges?.length) {
+          setNewBadges(saved.newBadges);
+        }
         if (saved) syncStatsFromBackend(getOrCreateUserId());
       });
     setPbInfo(pbResult);
-    setPersonalBest(pbResult.newBest);
-    setOverallBest(prev => Math.max(prev, getOverallBestWpm(currentLang), netWpm));
+    setPersonalBest(prev => Math.max(prev, netWpm));
+    setOverallBest(prev => Math.max(prev, netWpm));
     setTotalTests(prev => prev + 1);
 
     setFinalStats({
@@ -367,6 +391,7 @@ export default function App() {
     setWpmTimeline([]);
     setFinalStats(null);
     setPbInfo(null);
+    setNewBadges([]);
     startTimeRef.current = null;
     wpmTimelineRef.current = [];
     rawKeystrokesRef.current = 0;
@@ -421,6 +446,7 @@ export default function App() {
     setWpmTimeline([]);
     setFinalStats(null);
     setPbInfo(null);
+    setNewBadges([]);
     startTimeRef.current = null;
     wpmTimelineRef.current = [];
     rawKeystrokesRef.current = 0;
@@ -846,6 +872,7 @@ export default function App() {
             language={language}
             hindiInputMode={hindiInputMode}
             pbInfo={pbInfo}
+            newBadges={newBadges}
             onRestart={() => restartTest(false)}
             onNextParagraph={() => restartTest(true)}
             onGoHome={() => setCurrentView('home')}
