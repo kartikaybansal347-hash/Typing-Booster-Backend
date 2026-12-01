@@ -20,7 +20,7 @@ export default function Footer() {
         <span className="status-dot"></span>
         <span>Standard 5-char word convention</span>
         <span className="footer-sep">•</span>
-        <span>Local PB storage</span>
+        <span>MongoDB Atlas sync</span>
       </div>
     </footer>
   );
