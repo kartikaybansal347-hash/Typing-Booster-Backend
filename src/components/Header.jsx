@@ -15,7 +15,8 @@ export default function Header({
   authUser,
   onOpenAuth,
   onLogout
-}) {  const timerOptions = [15, 30, 60, 120];
+}) {
+  const timerOptions = [15, 30, 60, 120];
   const activeDiff = DIFFICULTY_CONFIGS[difficulty] || DIFFICULTY_CONFIGS.medium;
   const activeLang = LANGUAGES[language] || LANGUAGES.en;
 
@@ -193,8 +194,8 @@ export default function Header({
         <div className="mode-selector" role="radiogroup" aria-label="Timer options">
           <div className="mode-label">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10"/>
-              <polyline points="12 6 12 12 16 14"/>
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
             </svg>
             <span>time</span>
           </div>
@@ -216,30 +217,20 @@ export default function Header({
 
       <div className="header-actions">
         {authUser ? (
-          <div className="header-auth-group">
-            <button
-              type="button"
-              className="header-user-pill"
-              onClick={() => setCurrentView('profile')}
-              title="Open Profile"
+          <button
+            type="button"
+            className="header-user-pill"
+            onClick={() => setCurrentView('profile')}
+            title="Open Profile"
+          >
+            <span
+              className="header-user-avatar"
+              style={{ backgroundColor: authUser.avatarColor || '#10b981' }}
             >
-              <span
-                className="header-user-avatar"
-                style={{ backgroundColor: authUser.avatarColor || '#10b981' }}
-              >
-                {(authUser.displayName || 'T').slice(0, 1).toUpperCase()}
-              </span>
-              <span className="header-user-name">{authUser.displayName || 'Typist'}</span>
-            </button>
-            <button
-              type="button"
-              className="header-logout-btn"
-              onClick={onLogout}
-              title="Log out"
-            >
-              Log out
-            </button>
-          </div>
+              {(authUser.displayName || 'T').slice(0, 1).toUpperCase()}
+            </span>
+            <span className="header-user-name">{authUser.displayName || 'Typist'}</span>
+          </button>
         ) : (
           <button
             type="button"
@@ -259,14 +250,14 @@ export default function Header({
         >
           {soundEnabled ? (
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
             </svg>
           ) : (
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-              <line x1="23" y1="9" x2="17" y2="15"/>
-              <line x1="17" y1="9" x2="23" y2="15"/>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
             </svg>
           )}
         </button>
