@@ -15,9 +15,9 @@ router.post('/', async (req, res) => {
     const result = await TestResult.create({ userId, wpm, grossWpm, accuracy, errorCount, consistency, duration, difficulty, language });
 
     // Check & award badges
-    await awardBadges(userId, wpm, accuracy);
+    const newBadges = await awardBadges(userId, wpm, accuracy);
 
-    res.status(201).json(result);
+    res.status(201).json({ result, newBadges });
   } catch (err) {
     console.error('POST /results error:', err);
     res.status(500).json({ error: 'Server error' });
@@ -61,6 +61,18 @@ router.get('/:userId/stats', async (req, res) => {
           byDiff: [
             { $group: { _id: '$difficulty', count: { $sum: 1 } } },
           ],
+          byMode: [
+            {
+              $group: {
+                _id: {
+                  language: '$language',
+                  difficulty: '$difficulty',
+                  duration: '$duration',
+                },
+                bestWpm: { $max: '$wpm' },
+              },
+            },
+          ],
           daily: [
             {
               $group: {
@@ -88,6 +100,16 @@ router.get('/:userId/stats', async (req, res) => {
       if (d._id && d._id in byDiff) byDiff[d._id] = d.count;
     }
 
+    const bestByMode = {};
+    for (const m of agg.byMode || []) {
+      const lang = m._id?.language || 'en';
+      const diff = m._id?.difficulty || 'medium';
+      const dur = m._id?.duration;
+      if (dur != null) {
+        bestByMode[`${lang}_${diff}_${dur}`] = m.bestWpm || 0;
+      }
+    }
+
     const dailyActivity = {};
     for (const day of agg.daily) {
       if (day._id) {
@@ -105,6 +127,7 @@ router.get('/:userId/stats', async (req, res) => {
     res.json({
       total: summary.total,
       byDiff,
+      bestByMode,
       avgWpm: Math.round(summary.avgWpm || 0),
       bestWpm: summary.bestWpm || 0,
       bestAcc: summary.bestAcc || 0,
@@ -122,7 +145,7 @@ router.get('/:userId/stats', async (req, res) => {
 // ── Helpers ────────────────────────────────────────────────────────────────
 function emptyStats() {
   return {
-    total: 0, byDiff: { easy: 0, medium: 0, hard: 0, expert: 0 },
+    total: 0, byDiff: { easy: 0, medium: 0, hard: 0, expert: 0 }, bestByMode: {},
     avgWpm: 0, bestWpm: 0, bestAcc: 0, dailyActivity: {},
     currentStreak: 0, longestStreak: 0, totalThisYear: 0
   };
@@ -156,14 +179,18 @@ function calcStreaks(dailyActivity) {
 
 // Badge definitions
 const BADGE_DEFS = [
-  { id: 'first_test', name: 'First Keystroke', description: 'Completed your first test', icon: '🎯', check: (total, best) => total >= 1 },
-  { id: 'speed_30', name: '30 WPM Club', description: 'Reached 30 WPM', icon: '⚡', check: (total, best) => best >= 30 },
-  { id: 'speed_60', name: '60 WPM Club', description: 'Reached 60 WPM', icon: '🚀', check: (total, best) => best >= 60 },
-  { id: 'speed_100', name: 'Century Typist', description: 'Reached 100 WPM', icon: '💎', check: (total, best) => best >= 100 },
-  { id: 'speed_150', name: 'Speed Demon', description: 'Reached 150 WPM', icon: '🔥', check: (total, best) => best >= 150 },
-  { id: 'tests_10', name: 'Getting Warmed Up', description: 'Completed 10 tests', icon: '🌱', check: (total) => total >= 10 },
-  { id: 'tests_50', name: 'Dedicated Typist', description: 'Completed 50 tests', icon: '⭐', check: (total) => total >= 50 },
-  { id: 'tests_100', name: 'Century Club', description: 'Completed 100 tests', icon: '🏆', check: (total) => total >= 100 },
+  { id: 'first_test', name: 'First Step', description: 'Complete your first typing test', icon: '🎯', check: ({ total }) => total >= 1 },
+  { id: 'wpm_40', name: '40 WPM', description: 'Reach 40 WPM in any test', icon: '⚡', check: ({ bestWpm }) => bestWpm >= 40 },
+  { id: 'wpm_50', name: '50 WPM', description: 'Reach 50 WPM in any test', icon: '🔥', check: ({ bestWpm }) => bestWpm >= 50 },
+  { id: 'wpm_60', name: '60 WPM', description: 'Reach 60 WPM in any test', icon: '🚀', check: ({ bestWpm }) => bestWpm >= 60 },
+  { id: 'wpm_80', name: '80 WPM', description: 'Reach 80 WPM in any test', icon: '💨', check: ({ bestWpm }) => bestWpm >= 80 },
+  { id: 'wpm_100', name: '100 WPM', description: 'Reach 100 WPM in any test', icon: '💎', check: ({ bestWpm }) => bestWpm >= 100 },
+  { id: 'typing_master', name: 'Typing Master', description: 'Reach 120+ WPM with 95%+ accuracy', icon: '👑', check: ({ masterCount }) => masterCount >= 1 },
+  { id: 'acc_98', name: '98% Accuracy', description: 'Finish a test with 98%+ accuracy', icon: '🏹', check: ({ bestAcc }) => bestAcc >= 98 },
+  { id: 'acc_100', name: '100% Accuracy', description: 'Finish a test with 100% accuracy', icon: '💯', check: ({ bestAcc }) => bestAcc >= 100 },
+  { id: 'expert_master', name: 'Expert Master', description: 'Complete an Expert difficulty test', icon: '🛡️', check: ({ expertCount }) => expertCount >= 1 },
+  { id: 'hindi_master', name: 'Hindi Master', description: 'Complete a typing test in Hindi', icon: '🇮🇳', check: ({ hindiCount }) => hindiCount >= 1 },
+  { id: 'tests_50', name: '50 Tests Master', description: 'Complete 50 typing tests', icon: '🏆', check: ({ total }) => total >= 50 },
 ];
 
 async function awardBadges(userId, latestWpm, accuracy) {
@@ -172,12 +199,46 @@ async function awardBadges(userId, latestWpm, accuracy) {
     if (!user) {
       user = await User.create({ userId });
     }
-    const total = await TestResult.countDocuments({ userId });
-    const best = (await TestResult.findOne({ userId }).sort({ wpm: -1 }).lean())?.wpm || latestWpm;
+    const [stats] = await TestResult.aggregate([
+      { $match: { userId } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          bestWpm: { $max: '$wpm' },
+          bestAcc: { $max: '$accuracy' },
+          masterCount: {
+            $sum: {
+              $cond: [
+                { $and: [{ $gte: ['$wpm', 120] }, { $gte: ['$accuracy', 95] }] },
+                1,
+                0,
+              ],
+            },
+          },
+          expertCount: {
+            $sum: { $cond: [{ $eq: ['$difficulty', 'expert'] }, 1, 0] },
+          },
+          hindiCount: {
+            $sum: { $cond: [{ $eq: ['$language', 'hi'] }, 1, 0] },
+          },
+        },
+      },
+    ]);
+
+    const ctx = {
+      total: stats?.total || 1,
+      bestWpm: Math.max(stats?.bestWpm || 0, latestWpm || 0),
+      bestAcc: Math.max(stats?.bestAcc || 0, accuracy || 0),
+      masterCount: (stats?.masterCount || 0) + (latestWpm >= 120 && accuracy >= 95 ? 1 : 0),
+      expertCount: stats?.expertCount || 0,
+      hindiCount: stats?.hindiCount || 0,
+    };
+
     const existing = new Set(user.badges.map(b => b.id));
     const newBadges = [];
     for (const def of BADGE_DEFS) {
-      if (!existing.has(def.id) && def.check(total, best)) {
+      if (!existing.has(def.id) && def.check(ctx)) {
         newBadges.push({ id: def.id, name: def.name, description: def.description, icon: def.icon });
       }
     }
@@ -185,7 +246,10 @@ async function awardBadges(userId, latestWpm, accuracy) {
       user.badges.push(...newBadges);
       await user.save();
     }
-  } catch {}
+    return newBadges;
+  } catch {
+    return [];
+  }
 }
 
 export default router;
