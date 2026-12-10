@@ -148,4 +148,153 @@ router.get('/me', async (req, res) => {
   }
 });
 
+// ── OAuth helper: find or create user by email ─────────────────────────────
+async function findOrCreateOAuthUser({ email, displayName, username }) {
+  const cleanEmail = email.trim().toLowerCase();
+  let user = await User.findOne({ email: cleanEmail });
+  if (!user) {
+    const userId = 'user_' + crypto.randomBytes(6).toString('hex');
+    user = await User.create({
+      userId,
+      email: cleanEmail,
+      displayName: (displayName || cleanEmail.split('@')[0] || 'Typist').slice(0, 32),
+      username: (username || '').slice(0, 24),
+    });
+  }
+  return user;
+}
+
+function getFrontendUrl() {
+  return (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+}
+
+function getBackendUrl(req) {
+  return `${req.protocol}://${req.get('host')}`;
+}
+
+// ── GitHub OAuth ───────────────────────────────────────────────────────────
+router.get('/github', (req, res) => {
+  const clientId = process.env.GITHUB_CLIENT_ID;
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET;
+  const frontend = getFrontendUrl();
+  if (!clientId || !clientSecret) {
+    return res.redirect(`${frontend}/?authError=${encodeURIComponent('GitHub Sign-In is not configured in server/.env.')}`);
+  }
+  const redirectUri = `${getBackendUrl(req)}/api/auth/github/callback`;
+  const url = `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent('read:user user:email')}`;
+  res.redirect(url);
+});
+
+router.get('/github/callback', async (req, res) => {
+  const frontend = getFrontendUrl();
+  try {
+    const { code, error } = req.query;
+    if (error || !code) {
+      return res.redirect(`${frontend}/?authError=${encodeURIComponent('GitHub login was cancelled.')}`);
+    }
+
+    const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        client_id: process.env.GITHUB_CLIENT_ID,
+        client_secret: process.env.GITHUB_CLIENT_SECRET,
+        code,
+      }),
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) {
+      return res.redirect(`${frontend}/?authError=${encodeURIComponent('Failed to authenticate with GitHub.')}`);
+    }
+
+    const ghHeaders = {
+      Authorization: `Bearer ${tokenData.access_token}`,
+      'User-Agent': 'TypingBooster',
+      Accept: 'application/json',
+    };
+    const [profileRes, emailsRes] = await Promise.all([
+      fetch('https://api.github.com/user', { headers: ghHeaders }),
+      fetch('https://api.github.com/user/emails', { headers: ghHeaders }),
+    ]);
+    const ghUser = await profileRes.json();
+    const ghEmails = await emailsRes.json();
+    const primaryEmail = Array.isArray(ghEmails)
+      ? (ghEmails.find(e => e.primary && e.verified) || ghEmails.find(e => e.verified) || ghEmails[0])?.email
+      : null;
+    const email = ghUser.email || primaryEmail || `${ghUser.login}@users.noreply.github.com`;
+
+    const user = await findOrCreateOAuthUser({
+      email,
+      displayName: ghUser.name || ghUser.login,
+      username: ghUser.login,
+    });
+
+    const token = signToken({ userId: user.userId, email: user.email });
+    res.redirect(`${frontend}/?authToken=${encodeURIComponent(token)}`);
+  } catch (err) {
+    console.error('GitHub OAuth error:', err);
+    res.redirect(`${frontend}/?authError=${encodeURIComponent('GitHub login failed. Please try again.')}`);
+  }
+});
+
+// ── Google OAuth ───────────────────────────────────────────────────────────
+router.get('/google', (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const frontend = getFrontendUrl();
+  if (!clientId || !clientSecret) {
+    return res.redirect(`${frontend}/?authError=${encodeURIComponent('Google Sign-In is not configured in server/.env.')}`);
+  }
+  const redirectUri = `${getBackendUrl(req)}/api/auth/google/callback`;
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent('openid email profile')}`;
+  res.redirect(url);
+});
+
+router.get('/google/callback', async (req, res) => {
+  const frontend = getFrontendUrl();
+  try {
+    const { code, error } = req.query;
+    if (error || !code) {
+      return res.redirect(`${frontend}/?authError=${encodeURIComponent('Google login was cancelled.')}`);
+    }
+
+    const redirectUri = `${getBackendUrl(req)}/api/auth/google/callback`;
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+      }),
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) {
+      return res.redirect(`${frontend}/?authError=${encodeURIComponent('Failed to authenticate with Google.')}`);
+    }
+
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const gUser = await userRes.json();
+    if (!gUser.email) {
+      return res.redirect(`${frontend}/?authError=${encodeURIComponent('Could not read email from Google.')}`);
+    }
+
+    const user = await findOrCreateOAuthUser({
+      email: gUser.email,
+      displayName: gUser.name || gUser.email.split('@')[0],
+      username: gUser.email.split('@')[0],
+    });
+
+    const token = signToken({ userId: user.userId, email: user.email });
+    res.redirect(`${frontend}/?authToken=${encodeURIComponent(token)}`);
+  } catch (err) {
+    console.error('Google OAuth error:', err);
+    res.redirect(`${frontend}/?authError=${encodeURIComponent('Google login failed. Please try again.')}`);
+  }
+});
+
 export default router;
