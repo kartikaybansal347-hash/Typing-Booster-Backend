@@ -38,6 +38,7 @@ export default function App() {
   // Navigation View: 'home' | 'test' | 'profile' | 'auth'
   const [currentView, setCurrentView] = useState('home');
   const [authMode, setAuthMode] = useState('login');
+  const [authError, setAuthError] = useState('');
   const [authUser, setAuthUser] = useState(() => getAuthUser());
 
   const [bestByMode, setBestByMode] = useState({});
@@ -59,8 +60,30 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthToken = params.get('authToken');
+    const oauthError = params.get('authError');
+
+    if (oauthToken) {
+      localStorage.setItem('typingbooster_auth_token', oauthToken);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (oauthError) {
+      setAuthError(oauthError);
+      setCurrentView('auth');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
     fetchCurrentUser().then((user) => {
       if (user) {
+        if (oauthToken) {
+          clearUserLocalStats();
+          setBestByMode({});
+          setPersonalBest(0);
+          setOverallBest(0);
+          setTotalTests(0);
+          setActivityData({});
+          setCurrentView('profile');
+        }
         setAuthUser(user);
         syncStatsFromBackend(user.userId);
       } else {
@@ -70,12 +93,31 @@ export default function App() {
   }, [syncStatsFromBackend]);
 
   const handleOpenAuth = (mode = 'login') => {
+    setAuthError('');
     setAuthMode(mode);
     setCurrentView('auth');
   };
 
   const handleAuthSuccess = (user) => {
+    clearCurrentTimer();
+    hasFinishedRef.current = false;
+    setIsTesting(false);
+    setIsFinished(false);
+    setTimeLeft(timerOptionRef.current);
+    setCurrWordIndex(0);
+    setCurrentInput('');
+    setRawInput('');
+    rawInputRef.current = '';
+    setTypedWords([]);
+    setRawKeystrokes(0);
+    setTotalMistakes(0);
+    setWpmTimeline([]);
+    setFinalStats(null);
+    setPbInfo(null);
+    setNewBadges([]);
+    startTimeRef.current = null;
     clearUserLocalStats();
+    setBackendSynced(false);
     setBestByMode({});
     setPersonalBest(0);
     setOverallBest(0);
@@ -87,9 +129,27 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    clearCurrentTimer();
+    hasFinishedRef.current = false;
+    setIsTesting(false);
+    setIsFinished(false);
+    setTimeLeft(timerOptionRef.current);
+    setCurrWordIndex(0);
+    setCurrentInput('');
+    setRawInput('');
+    rawInputRef.current = '';
+    setTypedWords([]);
+    setRawKeystrokes(0);
+    setTotalMistakes(0);
+    setWpmTimeline([]);
+    setFinalStats(null);
+    setPbInfo(null);
+    setNewBadges([]);
+    startTimeRef.current = null;
     clearAuthSession();
     clearUserLocalStats();
     setAuthUser(null);
+    setBackendSynced(false);
     setBestByMode({});
     setPersonalBest(0);
     setOverallBest(0);
@@ -179,6 +239,7 @@ export default function App() {
   const languageRef = useRef(language);
   const hindiInputModeRef = useRef(hindiInputMode);
   const soundEnabledRef = useRef(soundEnabled);
+  const personalBestRef = useRef(personalBest);
 
   wordsRef.current = words;
   romanWordsRef.current = romanWords;
@@ -194,6 +255,7 @@ export default function App() {
   languageRef.current = language;
   hindiInputModeRef.current = hindiInputMode;
   soundEnabledRef.current = soundEnabled;
+  personalBestRef.current = personalBest;
 
   const timerIntervalRef = useRef(null);
   const startTimeRef = useRef(null);
@@ -333,8 +395,14 @@ export default function App() {
 
     const consistency = calculateConsistency(finalTimeline.map(t => t.wpm));
 
-    // Save Personal Best with difficulty & language
-    const pbResult = savePersonalBest(currentDuration, netWpm, currentDiff, currentLang);
+    // Save Personal Best with difficulty & language (compare against synced per-user best)
+    const prevModeBest = personalBestRef.current;
+    savePersonalBest(currentDuration, netWpm, currentDiff, currentLang);
+    const pbResult = {
+      isNewBest: netWpm > prevModeBest,
+      previousBest: prevModeBest,
+      newBest: Math.max(prevModeBest, netWpm),
+    };
     recordDailyActivity(netWpm);
     setActivityData(getDailyActivity());
     // Save to MongoDB backend and sync authoritative test count
@@ -801,11 +869,13 @@ export default function App() {
         {currentView === 'auth' ? (
           <AuthPage
             initialMode={authMode}
+            initialError={authError}
             onAuthSuccess={handleAuthSuccess}
             onGoHome={() => setCurrentView('home')}
           />
         ) : currentView === 'profile' ? (
           <ProfilePage
+            key={authUser?.userId || 'guest'}
             onGoHome={() => setCurrentView('home')}
             authUser={authUser}
             onOpenAuth={handleOpenAuth}
