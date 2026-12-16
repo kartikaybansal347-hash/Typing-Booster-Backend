@@ -178,7 +178,7 @@ router.get('/github', (req, res) => {
   const clientSecret = process.env.GITHUB_CLIENT_SECRET;
   const frontend = getFrontendUrl();
   if (!clientId || !clientSecret) {
-    return res.redirect(`${frontend}/?authError=${encodeURIComponent('GitHub Sign-In is not configured in server/.env.')}`);
+    return res.redirect(`${frontend}/?authError=${encodeURIComponent('GitHub Sign-In is not configured in backend/.env.')}`);
   }
   const redirectUri = `${getBackendUrl(req)}/api/auth/github/callback`;
   const url = `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent('read:user user:email')}`;
@@ -243,7 +243,7 @@ router.get('/google', (req, res) => {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const frontend = getFrontendUrl();
   if (!clientId || !clientSecret) {
-    return res.redirect(`${frontend}/?authError=${encodeURIComponent('Google Sign-In is not configured in server/.env.')}`);
+    return res.redirect(`${frontend}/?authError=${encodeURIComponent('Google Sign-In is not configured in backend/.env.')}`);
   }
   const redirectUri = `${getBackendUrl(req)}/api/auth/google/callback`;
   const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent('openid email profile')}`;

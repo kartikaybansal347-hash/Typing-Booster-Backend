@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKEND_DIR="$ROOT_DIR/server"
+BACKEND_DIR="$ROOT_DIR/backend"
 
 echo "=========================================="
 echo "  Starting TypingBooster (Backend + UI)   "
@@ -14,7 +14,7 @@ if [ -f "$BACKEND_DIR/.env" ] && grep -qE "localhost:27017|127\.0\.0\.1:27017" "
     net start MongoDB >/dev/null 2>&1 || true
   fi
 else
-  echo "[1/3] Using MongoDB Atlas (from server/.env)"
+  echo "[1/3] Using MongoDB Atlas (from backend/.env)"
 fi
 
 # 2. Install dependencies if node_modules are missing

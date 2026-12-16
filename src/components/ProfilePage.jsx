@@ -336,7 +336,7 @@ export default function ProfilePage({ onGoHome, authUser, onOpenAuth, onLogout }
       <div className="offline-icon">🔌</div>
       <h2>Backend Offline</h2>
       <p>Start the server to load your profile:</p>
-      <pre>cd server{'\n'}npm install{'\n'}npm run dev</pre>
+      <pre>cd backend{'\n'}npm install{'\n'}npm run dev</pre>
       <button className="btn-go-home" onClick={onGoHome}>← Back to Home</button>
     </div>
   );
