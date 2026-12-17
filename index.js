@@ -8,6 +8,7 @@ import resultsRouter from './routes/results.js';
 import authRouter from './routes/auth.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 4000;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/typingbooster';
 
@@ -16,7 +17,7 @@ app.use(cors({
   origin: (origin, cb) => {
     if (!origin) return cb(null, true);
     if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return cb(null, true);
-    if (/\.vercel\.app$/.test(origin)) return cb(null, true);
+    if (/\.vercel\.app$/.test(origin) || /\.up\.railway\.app$/.test(origin)) return cb(null, true);
     if (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL) return cb(null, true);
     return cb(null, true);
   },
@@ -60,7 +61,7 @@ if (!process.env.VERCEL) {
   connectDB()
     .then(() => {
       console.log('✅ MongoDB Atlas connected successfully!');
-      app.listen(PORT, () => {
+      app.listen(PORT, '0.0.0.0', () => {
         console.log(`🚀 Server running on http://localhost:${PORT}`);
       });
     })
